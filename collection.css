@@ -1,0 +1,47 @@
+/* Formal collection only. Keep the ink surface separate from scrolling controls. */
+body{padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
+.grid>*,.review>*,.book>*,.prompt b,select,label{min-width:0;max-width:100%}
+.grid,.panel,.question,.prompt,#bankList{overflow-wrap:anywhere}
+select,input[type=text],textarea{font-size:16px;min-height:44px}
+#bankList ol{max-height:32dvh;overflow:auto;padding-left:24px}
+#bankList summary{padding:10px 0;color:#563398;cursor:pointer}
+.book .prompt b{font-size:clamp(17px,2.15vw,26px)}
+.book:not([data-dock="2"]){grid-template-columns:minmax(0,1fr)}
+.book[data-dock="2"]{grid-template-columns:54px minmax(0,1fr)}
+.book:not([data-dock="2"]) #tools{max-width:100%;margin:0;overflow-x:auto;flex-wrap:nowrap;justify-content:safe center;overscroll-behavior-inline:contain}
+.book #tools button,.book[data-dock="2"] #tools button{width:44px;min-height:44px}
+.book[data-dock="2"] #tools{width:54px;max-height:calc(100dvh - 140px)}
+.review .panel{align-self:start}
+@media(max-width:960px){
+ .grid{grid-template-columns:minmax(0,1fr)}
+ .grid aside{display:none}
+ .review{grid-template-columns:minmax(0,1fr)}
+ .review .stage{height:clamp(180px,38dvh,430px);min-height:0}
+ .review .row{flex-wrap:wrap}
+ .book .prompt{flex-wrap:wrap;gap:4px 12px}
+ .book .prompt span{font-size:13px}
+ .book .prompt small{display:none}
+ body:has(.book) nav{gap:2px}
+ #choices button{flex:1;white-space:nowrap;padding:0 3px}
+}
+@media(max-width:600px){
+ .cols{grid-template-columns:1fr}
+ .book .prompt span{width:100%}
+ .book .prompt b{font-style:normal}
+ .book{gap:6px}
+ .book .stage{min-height:200px}
+ body:has(.book) nav button[data-icon]{width:36px}
+ body:has(.book) nav .primary{padding:8px;font-size:14px}
+ #clock{font-size:12px}
+ #choices{display:grid;grid-template-columns:repeat(4,1fr)}
+ header{justify-content:center}
+ .review .panel{padding:12px}
+ .review .row{gap:6px}
+}
+@media(max-height:520px) and (orientation:landscape){
+ .book{height:auto;min-height:calc(100dvh - 62px);gap:4px}
+ .book .stage{min-height:54dvh}
+ .book .prompt{padding:5px 10px}
+ .review{grid-template-columns:minmax(0,1fr) minmax(280px,42%)}
+ .review .stage{height:55dvh}
+}

@@ -118,6 +118,7 @@ def page(role):
           .replace('03　导出','03　同步').replace('存档退出','放弃本题').replace('保存并返回工作台','放弃本题')
           .replace('自动保存到本机','提交后自动同步至 E 盘'))
     js='\n'.join((BASE/(k+'.js')).read_text(encoding='utf-8-sig') for k in ['common',role])
+    html=html.replace('</style>',(BASE/'collection.css').read_text(encoding='utf8')+'</style>',1)
     if role=='tablet':
         html=html.replace("audio_allowed:$('audio').checked", 'audio_allowed:false')
         js=js.replace("history.replaceState(null,'','/')","")

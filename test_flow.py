@@ -10,6 +10,16 @@ with tempfile.TemporaryDirectory(dir=server.BASE) as tmp:
         subprocess.run(['node',script],check=True,env=dict(os.environ,
             PAIR=server.URL,MANAGER='http://127.0.0.1:18787/#'+server.ADMIN))
         assert not (server.ROOT/'export.zip').exists()
+        if script=='test_bank.cjs':
+            from contextlib import closing
+            from prepare_data import prepare
+            import sqlite3
+            source=server.ROOT/'collection.sqlite3'
+            with closing(sqlite3.connect(source)) as db:
+                ids={row[0] for row in db.execute('SELECT DISTINCT sid FROM answers')}
+            result=prepare(source,ids,server.ROOT/'analysis')
+            print(result)
+            assert result['totals'].get('attempts')==60 and not result['excluded']
     finally:
         for srv in servers:
             srv.shutdown()
