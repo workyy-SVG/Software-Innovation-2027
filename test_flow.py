@@ -6,11 +6,11 @@ with tempfile.TemporaryDirectory(dir=server.BASE) as tmp:
     server.ROOT=Path(tmp).resolve()
     servers=server.start('127.0.0.1',18443,18787)
     try:
-        script='test_bank.cjs' if os.getenv('TEST_MODE')=='bank' else 'test_flow.cjs'
+        script={'bank':'test_bank.cjs','workspace':'test_workspace.cjs'}.get(os.getenv('TEST_MODE'),'test_flow.cjs')
         subprocess.run(['node',script],check=True,env=dict(os.environ,
             PAIR=server.URL,MANAGER='http://127.0.0.1:18787/#'+server.ADMIN))
         assert not (server.ROOT/'export.zip').exists()
-        if script=='test_bank.cjs':
+        if script!='test_flow.cjs':
             from contextlib import closing
             from prepare_data import prepare
             import sqlite3
@@ -19,7 +19,14 @@ with tempfile.TemporaryDirectory(dir=server.BASE) as tmp:
                 ids={row[0] for row in db.execute('SELECT DISTINCT sid FROM answers')}
             result=prepare(source,ids,server.ROOT/'analysis')
             print(result)
-            assert result['totals'].get('attempts')==60 and not result['excluded']
+            assert not result['excluded']
+            if script=='test_workspace.cjs':
+                import json
+                rows=(server.ROOT/'analysis/features.jsonl').read_text(encoding='utf8').splitlines()
+                assert sorted(json.loads(r)['bank_id'] for r in rows)==['C18','C60']
+                assert result['totals']['eligible']==2
+            else:
+                assert result['totals']['attempts']==60
     finally:
         for srv in servers:
             srv.shutdown()

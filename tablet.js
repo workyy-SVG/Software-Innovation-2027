@@ -1,16 +1,22 @@
 save=async()=>{s.last=now();dirty=false}
 let repair=false,pending=false,sending=false,ink=null,busy=false
-const back=()=>parent.postMessage('back-to-styles',location.origin)
+const back=()=>parent.postMessage('back-to-styles',parent.location.origin)
 const batch=parent.lessonMode===2
+function deskProblem(){
+ const id=parent.lessonMode===0?parent.quickIds[course]:parent.selectedId
+ return calculus.find(item=>item.id===id)
+}
 function startSingle(){
+ const item=deskProblem()
+ selectedProblemsForSession=[item]
  const meta=parent.participant
  if(!meta)return home()
  zero=performance.now()
  s={...meta,session_id:id(),created:new Date().toISOString(),consent:true,audio_allowed:false,
-    group:themes[variant],questions:[examples[course][0]+'　'+examples[course][1]],
+    group:themes[variant],entry:'workspace',questions:[item.id+' · '+item.module+'　'+item.prompt],
     attempts:[],status:'采集中',version:'2.0',viewport:[innerWidth,innerHeight],dpr:devicePixelRatio}
  next()
- q.question_id='Q'+(course+1)
+
 }
 demoStart=startSingle
 home=()=>{
@@ -25,7 +31,7 @@ home=()=>{
  app.querySelector('aside').remove()
  const panel=app.querySelector('.panel')
  panel.parentElement.style.cssText='display:block;max-width:680px;margin:4vh auto'
- panel.querySelector('h2').textContent=examples[course][0]+' · '+themes[variant]
+ panel.querySelector('h2').textContent=deskProblem().id+' · '+deskProblem().topic+' · '+themes[variant]
  $('group').parentElement.hidden=true
  $('group').disabled=true
  const button=panel.querySelector('button.primary')

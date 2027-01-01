@@ -30,14 +30,11 @@ function setupBank(){
  update()
 }
 window.collectionProblem=(attempt,index)=>{
- if(!batch)return
  const item=selectedProblemsForSession[index]
  if(item)Object.assign(attempt,{bank_id:item.id,bank_version:'calculus-v1',module:item.module,difficulty:item.difficulty,topic:item.topic})
 }
 let selectedProblemsForSession=[]
-const exampleHint=hint
 hint=()=>{
- if(!batch)return exampleHint()
  const item=calculus.find(x=>x.id===q.bank_id)
  if(!item)return popup('<p>自定义题和校准题没有预设提示。</p>')
  q.hints=Math.min(3,(q.hints||0)+1)

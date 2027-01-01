@@ -126,13 +126,15 @@ def page(role):
         js=js.replace('location.hash.slice(1)','parent.pairKey')
         bank=json.loads((BASE/'calculus.json').read_text(encoding='utf8'))
         public=[{k:v for k,v in item.items() if k not in ('answer','mistake')} for item in bank]
-        js='const calculus='+json.dumps(public,ensure_ascii=False).replace('<',r'\u003c')+';\n'+(BASE/'bank.js').read_text(encoding='utf8')+'\n'+js
+        js='const calculus=parent.deskBank;\n'+(BASE/'bank.js').read_text(encoding='utf8')+'\n'+js
         html=html.replace('提交后本题停止书写。','确认后自动同步笔迹，标注完成后更新同一条记录。')
         html=html.replace('q.labels=candidates();','q.labels=candidates();startInkSync();')
         html=html.replace("btn('放弃本题','leave()')","btn('返回工作台','leave()')")
         sheet=html.replace('</script></html>', '\n'+js+'\n</script></html>')
         read=lambda name:(BASE/'src'/name).read_text(encoding='utf-8-sig')
         main=read('main.html')
+        public_json=json.dumps(public,ensure_ascii=False).replace('<',r'\u003c')
+        main=main.replace('let current=0,layout=0','window.deskBank='+public_json+';\nlet current=0,layout=0')
         main='\n'.join(line for line in main.splitlines() if 'localStorage' not in line)
         main=main[:main.index('function openLesson(which)')]+(BASE/'workspace.js').read_text(encoding='utf8')+'\n'+main[main.index("window.addEventListener('message',e=>"):]
         main=main.replace('墨迹寻思答题演示','墨迹寻思正式采集').replace('以游客身份进入','以游客身份进入 · 正式采集')
