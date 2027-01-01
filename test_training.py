@@ -37,3 +37,29 @@ class TrainingTests(unittest.TestCase):
 
     def decode(self, row):
         return str(row)
+
+    def test_complex_formula(self):
+        from train_formula import complex_formula
+
+        self.assertFalse(complex_formula(r"x+1"))
+        self.assertTrue(complex_formula(r"\int x dx"))
+        self.assertTrue(complex_formula(r"\frac { x ^ 2 } { \sqrt { y } }"))
+        self.assertTrue(complex_formula(r"\begin { m a t r i x }"))
+        self.assertTrue(complex_formula("x+" * 13))
+
+    def test_augment(self):
+        import torch
+        from train_formula import augment
+
+        torch.manual_seed(42)
+        x = torch.ones(16, 3, 64, 64)
+        x[:, :, 16:48, 30:34] = -1
+        original = x.clone()
+        result = augment(x)
+        self.assertTrue(torch.equal(x, original))
+        self.assertEqual(x.shape, result.shape)
+        self.assertFalse(torch.equal(x, result))
+        self.assertTrue(torch.equal(result[:, 0], result[:, 2]))
+        self.assertTrue(result.abs().max() <= 1.00001)
+        self.assertTrue((result[:, :, 0] == 1).all())
+        self.assertTrue((result.amin(dim=(1, 2, 3)) < 0).all())
