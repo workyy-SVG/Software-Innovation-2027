@@ -59,6 +59,13 @@ def valid(d):
 
 def api(db,path,d,raw):
     if path=='/submit':
+        # Older batch forms could report an enabled hidden audio checkbox.
+        # Accept only an empty audio track and retain the original flag for audit.
+        if (d.get('version')=='1.0' and d.get('audio_allowed') is True
+                and d['attempt']['audio']==[]):
+            d['reported_audio_allowed']=True
+            d['audio_allowed']=False
+            raw=json.dumps(d,ensure_ascii=False,separators=(',',':')).encode()
         if not valid(d):
             return 422, {}
         a, sid = d['attempt'], d['session_id']
@@ -112,6 +119,7 @@ def page(role):
           .replace('自动保存到本机','提交后自动同步至 E 盘'))
     js='\n'.join((BASE/(k+'.js')).read_text(encoding='utf-8-sig') for k in ['common',role])
     if role=='tablet':
+        html=html.replace("audio_allowed:$('audio').checked", 'audio_allowed:false')
         js=js.replace("history.replaceState(null,'','/')","")
 
         js=js.replace('location.hash.slice(1)','parent.pairKey')

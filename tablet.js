@@ -18,6 +18,8 @@ home=()=>{
  episode=pen=null
  nav.innerHTML=btn('← 工作台','back()')+btn('编号说明','explain()')
  $('audio').parentElement.nextElementSibling.textContent='仅用匿名代号。提交后自动同步笔迹，完成回顾后同步标注。'
+ $('audio').checked=false
+ $('audio').disabled=true
  $('audio').parentElement.hidden=true
  if(batch){parent.participant=null;return}
  app.querySelector('aside').remove()

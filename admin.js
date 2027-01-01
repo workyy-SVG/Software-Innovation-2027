@@ -23,6 +23,11 @@ async function inspectRow(i){
  rows=[{attempts:[d.attempt]}]
  audit(0)
  const range=app.querySelector('input[type=range]')
+ range.oninput=()=>{
+  head=Number(range.value)
+  draw(head)
+  $('pos').textContent=sec(head-q.start)
+ }
  range.before(Object.assign(document.createElement('button'),{textContent:'播放 / 暂停',onclick:()=>{
   if(playing){cancelAnimationFrame(raf);playing=false;return}
   playing=true
