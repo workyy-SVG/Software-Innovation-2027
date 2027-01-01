@@ -1,4 +1,9 @@
 // Drafts belong to the current answer. Only the newest acknowledged revision is shown as saved.
+// Separate clock and sequence: never append post-submit actions to the writing stream.
+function recordFormula(type,box,detail={}){
+ const events=q.review_events
+ events.push({seq:events.length+1,ms:Math.max(0,now()-q.end),type,box:[...box],...detail})
+}
 let fxTimer,fxBusy=false
 const fxAcks=new WeakMap()
 function fxProgress(){
@@ -23,7 +28,7 @@ async function flushFormula(){
  fxBusy=true
  try{
   const ack=await request('formula-draft',{session_id:s.session_id,attempt_id:current.attempt_id,
-   progress:{formula_revision,formulas,formula_draft,formula_history:current.formula_history}})
+   progress:{formula_revision,formulas,formula_draft,formula_history:current.formula_history,review_events:current.review_events}})
   if(ack.saved!==current.attempt_id||ack.revision!==formula_revision)throw Error()
   fxAcks.set(current,formula_revision)
   if(q===current)fxProgress()
@@ -88,6 +93,7 @@ function formulaPanel(){
     restore.append(sample,'恢复为草稿')
     restore.disabled=entries.length>=20
     restore.onclick=()=>{
+     recordFormula('restore',item.box,{position:q.formula_history.indexOf(item)+1})
      archiveFormula(q.formula_draft)
      q.formula_draft={...item}
      saveFormulaSoon(true);refresh()
@@ -170,6 +176,7 @@ function formulaEditor(index,refresh){
    if(!formulaPreview(span,v))span.textContent='格式不完整 · 点此修正'
    button.append(String(i+1),span)
    button.onclick=()=>{
+    recordFormula('select',box,{rank:i+1})
     setText(fixFormula(v));remember(true)
     field.scrollIntoView({block:'start',behavior:'instant'})
    }
@@ -207,11 +214,12 @@ function formulaEditor(index,refresh){
   const text=field.value
   if(text===input.value)return
   if(text.length>1024){setText(input.value);status.textContent='公式过长，请分段输入。';return}
+  recordFormula('edit',box,{method:'visual'})
   input.value=text;remember()
  }
  field.addEventListener('input',readField)
- input.oninput=()=>{setText(input.value);remember()}
- $('fx-clear').onclick=()=>{setText('');remember();field.focus()}
+ input.oninput=()=>{recordFormula('edit',box,{method:'advanced'});setText(input.value);remember()}
+ $('fx-clear').onclick=()=>{recordFormula('edit',box,{method:'clear'});setText('');remember();field.focus()}
  function keys(group=0){
   const pad=$('fx-keys')
   pad.replaceChildren()
@@ -241,10 +249,12 @@ function formulaEditor(index,refresh){
  $('fx-delete').onclick=()=>{
   if(q.formula_draft){
    if(!confirm('将草稿和候选移入历史？可在本题回顾页找回。'))return
+   recordFormula('archive',box)
    archiveFormula(q.formula_draft)
    q.formula_draft=null
   }else{
    if(!confirm('移除这条已确认公式？可在历史草稿中找回。'))return
+   recordFormula('remove',box)
    archiveFormula(q.formulas[index])
    q.formulas.splice(index,1)
   }
@@ -258,6 +268,7 @@ function formulaEditor(index,refresh){
   if(!formulaPreview(preview,latex))return
   const item={box,latex,candidates:choices,model,source:choices.map(fixFormula).includes(latex)?'candidate':'manual'}
   q.formulas??=[]
+  recordFormula('confirm',box,{source:item.source,rank:choices.map(fixFormula).indexOf(latex)+1})
   if(previous){archiveFormula(previous);archiveFormula(q.formula_draft);q.formulas[index]=item}
   else q.formulas.push(item)
   q.formula_draft=null
@@ -278,11 +289,12 @@ function formulaEditor(index,refresh){
    if(data.candidates.length){
     archiveFormula(q.formula_draft||previous)
     choices=data.candidates;model=data.model
+    recordFormula('recognize',box,{model,candidates:[...choices]})
     setText('');remember(true);populate()
     status.textContent='候选已生成，请点选最接近的一项，再修改或确认。'
-   }else status.textContent='没有可用候选，请重新框选或手动输入。'
+   }else{recordFormula('empty',box);saveFormulaSoon(true);status.textContent='没有可用候选，请重新框选或手动输入。'}
   }catch{
-   if(current===revision)status.textContent='识别暂不可用，可手动输入或稍后重试。'
+   if(current===revision){recordFormula('failed',box);saveFormulaSoon(true);status.textContent='识别暂不可用，可手动输入或稍后重试。'}
   }finally{
    loading=false
    for(const el of modal.querySelectorAll('button,textarea'))el.disabled=false

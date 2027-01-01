@@ -10,6 +10,7 @@ import zipfile
 from collections import Counter, defaultdict
 from contextlib import closing
 from pathlib import Path
+from formula_features import views, review_rows
 
 BASE = Path(__file__).resolve().parent
 BANK = {x['id']: x for x in json.loads((BASE/'calculus.json').read_text(encoding='utf8'))}
@@ -156,8 +157,13 @@ def features(a, strokes, breaks, left, right, final=False):
         cursor = max(cursor,stop)
     gaps.append(max(0,right-cursor))
     away = sum(max(0,min(right,v)-max(left,u)) for u,v in breaks)
-    edits = Counter(e['type'] for e in a['actions'] if left<=e['t']<right)
-    return dict(formula_views=edits["formula_view"],duration_ms=right-left,away_ms=away,pen_strokes=counts['pen'],
+    edits = Counter(e['type'] for e in a['actions'] if left<=e['t']<right+int(final))
+    seen_views=views(a,right+int(final))
+    return dict(formula_views=edits["formula_view"],
+                cumulative_formula_views=len(seen_views),
+                first_formula_view_ms=seen_views[0]["ms"] if seen_views else None,
+                viewed_before_writing=any(v["before_writing"] for v in seen_views),
+                duration_ms=right-left,away_ms=away,pen_strokes=counts['pen'],
                 erases=counts['erase'],undo=edits['undo'],redo=edits['redo'],clear=edits['clear'],
                 max_idle_ms=max(gaps),idle_2s=sum(x>=2000 for x in gaps),
                 path_widths=distance,speed_median=statistics.median(speeds) if speeds else None,
@@ -243,7 +249,9 @@ def prepare(path, allowed, output):
     def emit(file,obj):
         file.write(json.dumps(obj,ensure_ascii=False,allow_nan=False)+'\n')
     with (output/'clean.jsonl').open('x',encoding='utf8') as clean, \
-         (output/'features.jsonl').open('x',encoding='utf8') as rows:
+         (output/'features.jsonl').open('x',encoding='utf8') as rows, \
+         (output/'formula_review.jsonl').open('x',encoding='utf8') as review, \
+         (output/'formula_pairs.jsonl').open('x',encoding='utf8') as pairs:
         for index,raw in enumerate(sources(path)):
             if index not in selected:
                 continue
@@ -270,6 +278,15 @@ def prepare(path, allowed, output):
             person = participants.setdefault(identity, len(participants)+1)
             base=dict(participant=person,attempt=totals['attempts'],bank_id=a['bank_id'],
                       bank_version=a['bank_version'],flags=flags,viewport=d.get('viewport'))
+            # A corrupt review stream must not change writing-phase features or eligibility.
+            try:
+                summary,examples=review_rows(a,base)
+            except (ValueError,TypeError,KeyError,AttributeError):
+                warnings['invalid_formula_log']+=1
+            else:
+                emit(review,summary)
+                for example in examples:
+                    emit(pairs,example)
             segments=[]
             for l in labels:
                 lo,hi=l['start'],l['end']

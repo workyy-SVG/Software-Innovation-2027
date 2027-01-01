@@ -81,6 +81,7 @@ const badge=document.createElement('div')
 badge.style.cssText='background:#e5f5ef;color:#144b42;text-align:center;font:14px/2 sans-serif'
 document.querySelector('header').after(badge)
 function startInkSync(){
+ q.review_events=[]
  ink=JSON.parse(JSON.stringify(payload({...q,labels:[]})))
  sendInk()
 }

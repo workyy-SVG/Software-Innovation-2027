@@ -154,3 +154,65 @@ class Pipeline(unittest.TestCase):
         (self.root/'participant_groups.json').write_text('[["A","B"],["B","C"]]')
         with self.assertRaisesRegex(ValueError,'repeated participant'):
             self.process(fixture())
+
+    def test_formula_time_boundary_and_review_isolation(self):
+        from formula_service import VERSION
+        record=fixture()
+        a=record['attempt']
+        self.process(record)
+        baseline=self.read('features.jsonl')
+        self.assertIsNone(self.read('formula_review.jsonl')['restore_count'])
+        # Replace only a later action; it must not enter the 0..1200ms window.
+        a['actions'][-2]['type']='formula_view'
+        box=[0,0,1,1]
+        candidates=['X','x','y','z']
+        a.update(review_events=[
+            dict(seq=1,ms=10,type='recognize',model=VERSION,box=box,candidates=candidates),
+            dict(seq=2,ms=20,type='select',rank=2,box=box),
+            dict(seq=3,ms=30,type='edit',method='visual',box=box),
+            dict(seq=4,ms=40,type='restore',position=1,box=box),
+            dict(seq=5,ms=50,type='confirm',source='manual',rank=0,box=box)],
+            formulas=[dict(latex='x+1',source='manual',box=box,candidates=candidates,model=VERSION)])
+        self.process(record)
+        self.assertEqual(self.read('features.jsonl'),baseline)
+        review=self.read('formula_review.jsonl')
+        self.assertEqual(review['views'],[dict(ms=6200,before_writing=False)])
+        self.assertEqual(review['restore_count'],1)
+        self.assertEqual(review['edit_methods'],{'visual':1})
+        pair=self.read('formula_pairs.jsonl')
+        self.assertEqual(pair['student_latex'],'x+1')
+        self.assertEqual(pair['participant'],baseline['participant'])
+        self.assertFalse(pair['eligible'])
+        self.assertIsNone(pair['matched_rank'])
+        a['review_events'][-1]['seq']=99
+        self.assertEqual(self.process(record)['warnings'],{'invalid_formula_log':1})
+        self.assertEqual(self.read('features.jsonl'),baseline)
+        self.assertEqual((self.out/'formula_pairs.jsonl').stat().st_size,0)
+
+    def test_view_cutoff(self):
+        from prepare_data import features
+        a=dict(start=100,actions=[dict(type='formula_view',t=110),dict(type='pen',t=130),
+                                dict(type='formula_view',t=140)])
+        f=features(a,[],[],100,110)
+        self.assertEqual(f['cumulative_formula_views'],0)
+        self.assertIsNone(f['first_formula_view_ms'])
+        f=features(a,[],[],120,140)
+        self.assertEqual(f['formula_views'],0)
+        self.assertTrue(f['viewed_before_writing'])
+        self.assertEqual(f['first_formula_view_ms'],10)
+        self.assertEqual(f['cumulative_formula_views'],1)
+
+    def test_participant_split(self):
+        from state_split import split_windows
+        rows=[dict(participant=i,attempt=j,eligible=True,target=i%2,
+                   confidence='PRIVATE',features=dict(formula_views=i))
+              for i in range(10) for j in range(3)]
+        groups,assignment=split_windows(rows+[dict(eligible=False)])
+        self.assertEqual(len(assignment),10)
+        for name,items in groups.items():
+            self.assertTrue(items)
+            for item in items:
+                self.assertEqual(set(item),{'x','y'})
+                self.assertEqual(assignment[item['x']['formula_views']],name)
+        with self.assertRaises(ValueError):
+            split_windows(rows[:6])

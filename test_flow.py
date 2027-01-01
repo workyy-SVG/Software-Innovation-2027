@@ -32,6 +32,17 @@ with tempfile.TemporaryDirectory(dir=server.BASE) as tmp:
                     with closing(sqlite3.connect(source)) as db:
                         answers=[json.loads(r[0])['attempt'] for r in db.execute('select body from answers')]
                     assert len(answers)==2
+                    logs=[json.loads(r) for r in (server.ROOT/'analysis/formula_review.jsonl').read_text(encoding='utf8').splitlines()]
+                    pairs=[json.loads(r) for r in (server.ROOT/'analysis/formula_pairs.jsonl').read_text(encoding='utf8').splitlines()]
+                    assert len(logs)==len(pairs)==2
+                    assert all(not row['eligible'] and row['candidate_count']==4 for row in pairs)
+                    for log in logs:
+                        print(log['bank_id'],log['event_counts'])
+                        assert log['restore_count']==1 and log['event_counts']['confirm']==(3 if log['bank_id']=='C60' else 2)
+                        assert log['event_counts']['recognize']==2 and log['event_counts']['select']==2
+                        assert log['edit_methods']['visual']>0 and log['draft_pending']
+                        assert all(len(e['candidates'])==4 for e in log['events'] if e['type']=='recognize')
+                    print('Verified formula events and isolated exports')
                     for a in answers:
                         assert any(h['latex'].replace(' ','') in ['x^2+42','x^{2}+42'] and len(h['candidates'])==4 for h in a['formula_history'])
                         assert a['formula_draft']['latex']=='x^{'

@@ -148,11 +148,17 @@ def serve():
         print(json.dumps([t for t in group if len(t) <= 1024]), flush=True)
 
 
-FIELDS = ("formula_revision", "formulas", "formula_draft", "formula_history")
+FIELDS = (
+    "formula_revision",
+    "formulas",
+    "formula_draft",
+    "formula_history",
+    "review_events",
+)
 
 
 def valid_formulas(attempt):
-    if not valid_entries(attempt):
+    if not valid_events(attempt.get("review_events", [])) or not valid_entries(attempt):
         return False
     if "formula_revision" not in attempt:
         return "formula_draft" not in attempt and "formula_history" not in attempt
@@ -204,7 +210,74 @@ def valid_draft(draft, count):
     return valid_entries({"status": "done", "formulas": [entry]})
 
 
+def valid_events(events):
+    if not isinstance(events, list):
+        return False
+    last = 0
+    for seq, e in enumerate(events, 1):
+        if not isinstance(e, dict) or type(e.get("seq")) is not int or e["seq"] != seq:
+            return False
+        box = e.get("box")
+        if not (
+            isinstance(box, list)
+            and len(box) == 4
+            and all(type(v) in (int, float) and 0 <= v <= 1 for v in box)
+            and box[0] < box[2]
+            and box[1] < box[3]
+            and type(e.get("ms")) is int
+            and e["ms"] >= last
+        ):
+            return False
+        last = e["ms"]
+        kind = e.get("type")
+        if not isinstance(kind, str):
+            return False
+        extra = set(e) - {"type", "box", "seq", "ms"}
+        if kind == "recognize":
+            choices = e.get("candidates")
+            if not (
+                extra == {"model", "candidates"}
+                and e["model"] == VERSION
+                and isinstance(choices, list)
+                and 1 <= len(choices) <= 4
+                and all(
+                    isinstance(x, str) and x.strip() and len(x) <= 1024 for x in choices
+                )
+            ):
+                return False
+        elif kind == "edit":
+            if extra != {"method"} or e["method"] not in (
+                "visual",
+                "advanced",
+                "clear",
+            ):
+                return False
+        elif kind in ("select", "confirm"):
+            if type(e.get("rank")) is not int or not 0 <= e["rank"] <= 4:
+                return False
+            if kind == "select":
+                if extra != {"rank"} or not e["rank"]:
+                    return False
+            elif extra != {"rank", "source"} or e["source"] != (
+                "candidate" if e["rank"] else "manual"
+            ):
+                return False
+        elif kind == "restore":
+            if (
+                extra != {"position"}
+                or type(e["position"]) is not int
+                or not 1 <= e["position"] <= 8
+            ):
+                return False
+        elif kind not in ("failed", "empty", "remove", "archive") or extra:
+            return False
+    return True
+
+
 def merge_progress(attempt, incoming):
+    prior = attempt.get("review_events", [])
+    if incoming.get("review_events", [])[: len(prior)] != prior:
+        return False
     if "formula_revision" in attempt:
         old = attempt["formula_revision"]
         new = incoming.get("formula_revision", 0)
@@ -237,7 +310,7 @@ def save_progress(db, data):
     progress = data["progress"]
     if (
         not isinstance(progress, dict)
-        or set(progress) not in (set(FIELDS), set(FIELDS[:-1]))
+        or set(progress) not in (set(FIELDS), set(FIELDS[:-1]), set(FIELDS[:-2]))
         or not valid_formulas(dict(progress, status="done"))
     ):
         return 422, {}
