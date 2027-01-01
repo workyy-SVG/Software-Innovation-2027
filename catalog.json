@@ -1,0 +1,138 @@
+{
+  "assistments": {
+    "file": "ASSISTments_2012_2013_with_predictions.zip",
+    "member": null,
+    "bytes": 576365408,
+    "sha256": "7bb18f932f97e63c2eb34bb869c44cd4f46f4adec4d7fe02298578dbba572445"
+  },
+  "mathwriting": {
+    "file": "mathwriting-2024.tgz",
+    "member": null,
+    "bytes": 3096141721,
+    "sha256": "f1977f120b0efa8abf715ac544b0596b213b099133da99b5e64f946730929269"
+  },
+  "prm.phase2_train": {
+    "file": "phase2_train.jsonl",
+    "member": null,
+    "bytes": 456135365,
+    "sha256": "1110237feeb51d1bc200cb37b8f965cfdc1036eac7d506094049366fe7dc1089"
+  },
+  "scratchmath_middle": {
+    "file": "ScratchMath_middle.parquet",
+    "member": null,
+    "bytes": 22704409,
+    "sha256": "2152b822b1681d01ee94c2e19366bdd03cc77116a011e2461a6a4de4cf7c052f"
+  },
+  "scratchmath_primary": {
+    "file": "ScratchMath_primary.parquet",
+    "member": null,
+    "bytes": 89716481,
+    "sha256": "c125e5ef52f47aeb701fd377aa38d91b2384805881596b051ca0ace9c578bd99"
+  },
+  "wider_face_split": {
+    "file": "wider_face_split.zip",
+    "member": null,
+    "bytes": 3591642,
+    "sha256": "c7561e4f5e7a118c249e0a5c5c902b0de90bbf120d7da9fa28d99041f68a8a5c"
+  },
+  "wider_test": {
+    "file": "WIDER_test.zip",
+    "member": null,
+    "bytes": 1844140520,
+    "sha256": "3b0313e11ea292ec58894b47ac4c0503b230e12540330845d70a7798241f88d3"
+  },
+  "wider_train": {
+    "file": "WIDER_train.zip",
+    "member": null,
+    "bytes": 1465602149,
+    "sha256": "e23b76129c825cafae8be944f65310b2e1ba1c76885afe732f179c41e5ed6d59"
+  },
+  "wider_val": {
+    "file": "WIDER_val.zip",
+    "member": null,
+    "bytes": 362752168,
+    "sha256": "f9efbd09f28c5d2d884be8c0eaef3967158c866a593fc36ab0413e4b2a58a17a"
+  },
+  "_bundle": {
+    "file": "InkMind_2.0_真实开源数据集与模型完整库.zip",
+    "member": null,
+    "bytes": 8551674,
+    "sha256": "9a4cbb20f902af6d087593541b22259dd79d4525bb52b9374546bf9244b173bc"
+  },
+  "mathwriting.sample": {
+    "member": "mathwriting_human_train_sample_300.json",
+    "bytes": 264548
+  },
+  "prm.phase1_test": {
+    "member": "phase1_test.jsonl",
+    "bytes": 829105
+  },
+  "prm.phase1_train": {
+    "member": "phase1_train.jsonl",
+    "bytes": 7900236
+  },
+  "prm.phase2_test": {
+    "member": "phase2_test.jsonl",
+    "bytes": 12240719
+  },
+  "mathdial.test": {
+    "member": "test.jsonl",
+    "bytes": 1858054
+  },
+  "mathdial.train": {
+    "member": "train.jsonl",
+    "bytes": 7181555
+  },
+  "scibench.atkins": {
+    "member": "atkins.json",
+    "bytes": 60902
+  },
+  "scibench.calculus": {
+    "member": "calculus.json",
+    "bytes": 19450
+  },
+  "scibench.chemmc": {
+    "member": "chemmc.json",
+    "bytes": 15124
+  },
+  "scibench.class": {
+    "member": "class.json",
+    "bytes": 33182
+  },
+  "scibench.diff": {
+    "member": "diff.json",
+    "bytes": 22193
+  },
+  "scibench.fund": {
+    "member": "fund.json",
+    "bytes": 39573
+  },
+  "scibench.matter": {
+    "member": "matter.json",
+    "bytes": 23846
+  },
+  "scibench.quan": {
+    "member": "quan.json",
+    "bytes": 13582
+  },
+  "scibench.stat": {
+    "member": "stat.json",
+    "bytes": 32125
+  },
+  "scibench.thermo": {
+    "member": "thermo.json",
+    "bytes": 32399
+  },
+  "gsm8k.test": {
+    "member": "test.jsonl",
+    "bytes": 749738
+  },
+  "gsm8k.train": {
+    "member": "train.jsonl",
+    "bytes": 4166206
+  },
+  "silero": {
+    "member": "silero_vad.onnx",
+    "bytes": 2204103
+  }
+}

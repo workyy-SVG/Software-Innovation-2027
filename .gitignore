@@ -7,3 +7,9 @@ node_modules/
 *.webm
 .env*
 data/
+
+__pycache__/
+*.sqlite3*
+*.pem
+InkMind_Student_Data/
+tmp*/

@@ -1,0 +1,204 @@
+"""InkMind LAN collector. Never serve the working directory."""
+import datetime as dt
+import ipaddress, json, os, re, secrets, socket, sqlite3, ssl, threading, zipfile
+from contextlib import closing
+from pathlib import Path
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+import segno
+from cryptography import x509
+from cryptography.hazmat.primitives import hashes, serialization
+from cryptography.hazmat.primitives.asymmetric import ec
+
+BASE = Path(__file__).resolve().parent
+ROOT = Path(r'E:\软创大赛\InkMind_Student_Data')
+LOCK = threading.Lock()
+ADMIN = secrets.token_urlsafe(32)
+
+
+def certificate(ip):
+    pem = ROOT / (ip + '.pem')
+    if not pem.exists():
+        key = ec.generate_private_key(ec.SECP256R1())
+        name = x509.Name([x509.NameAttribute(x509.NameOID.COMMON_NAME, ip)])
+        now = dt.datetime.utcnow()
+        cert = (x509.CertificateBuilder().subject_name(name).issuer_name(name)
+                .public_key(key.public_key()).serial_number(x509.random_serial_number())
+                .not_valid_before(now-dt.timedelta(days=1)).not_valid_after(now+dt.timedelta(days=365))
+                .add_extension(x509.SubjectAlternativeName([x509.IPAddress(ipaddress.ip_address(ip))]), False)
+                .sign(key, hashes.SHA256()))
+        pem.write_bytes(cert.public_bytes(serialization.Encoding.PEM) + key.private_bytes(
+            serialization.Encoding.PEM, serialization.PrivateFormat.PKCS8, serialization.NoEncryption()))
+    ctx = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
+    ctx.load_cert_chain(pem)
+    return ctx, x509.load_pem_x509_certificate(pem.read_bytes()).fingerprint(hashes.SHA256()).hex()
+
+
+def database():
+    db = sqlite3.connect(ROOT / 'collection.sqlite3')
+    db.execute('PRAGMA temp_store=MEMORY')
+    db.execute('PRAGMA secure_delete=ON')
+    return db
+
+
+def valid(d):
+    a = d['attempt']
+    return (d['consent'] is True and d['audio_allowed'] is False and a['audio'] == []
+            and all(re.fullmatch('[a-zA-Z0-9_-]{1,24}', d[k]) for k in ('auth_id','user_id'))
+            and all(re.fullmatch('[A-F0-9]{12}', v) for v in (d['session_id'], a['attempt_id']))
+            and re.fullmatch('Q[1-9][0-9]{0,4}', a['question_id']) and a['status']=='done'
+            and 0 <= a['start'] <= a['end'] and a['w'] > 0 and a['h'] > 0
+            and isinstance(a['question'],str) and isinstance(a['actions'],list)
+            and all(isinstance(e['type'],str) and isinstance(e['t'],int)
+                    and (e['type'] not in ('pen','erase') or isinstance(e['points'],list))
+                    for e in a['actions'])
+            and isinstance(a['labels'],list) and a['labels']
+            and all(x['done'] is True and x['state'] and x['confidence'] and x['preference']
+                    and a['start'] <= x['start'] <= x['end'] <= a['end'] for x in a['labels']))
+
+
+def api(db,path,d,raw):
+    if path=='/submit':
+        if not valid(d):
+            return 422, {}
+        a, sid = d['attempt'], d['session_id']
+        key = a['attempt_id']
+        if db.execute('select 1 from withdrawn where sid=?',(sid,)).fetchone():
+            return 410, {}
+        old = db.execute('select body from answers where id=?',(key,)).fetchone()
+        if old and old[0]!=raw:
+            return 409, {}
+        if not old:
+            db.execute('insert into answers values (?,?,?,?,?,?,?)',
+                       (key,sid,d['user_id'],a['question_id'],dt.datetime.now().isoformat(timespec='seconds'),len(a['labels']),raw))
+        return 200, dict(saved=key)
+    if path=='/list':
+        return 200, dict(rows=db.execute('select id,sid,uid,qid,stamp,n from answers order by stamp desc').fetchall(),
+                         url=URL, qr=QR, fingerprint=FP)
+    if path=='/get':
+        return 200,json.loads(db.execute('select body from answers where id=?',(d['id'],)).fetchone()[0])
+    archive=ROOT/'export.zip'
+    if path=='/remove':
+        (ROOT/'export.tmp').unlink(missing_ok=True)
+        if archive.exists():
+            archive.unlink()
+        db.execute('insert or ignore into withdrawn values (?)',(d['sid'],))
+        db.execute('delete from answers where sid=?',(d['sid'],))
+        return 200,{}
+    if path=='/export':
+        tmp=ROOT/'export.tmp'
+        try:
+            with zipfile.ZipFile(tmp,'w',zipfile.ZIP_DEFLATED) as z:
+                for key,sid,uid,qid,stamp,body in db.execute('select id,sid,uid,qid,stamp,body from answers'):
+                    z.writestr(f"{stamp[:10]}/student_{uid}/{sid}/{qid}_{key}.json",body)
+            os.replace(tmp,archive)
+        finally:
+            tmp.unlink(missing_ok=True)
+        return 200,dict(file=str(archive))
+    return 404,{}
+
+
+def page(role):
+    html=(BASE/'src/worksheet.html').read_text(encoding='utf-8-sig')
+    html=html[:html.index('let rows=[];const openDB')]+'let rows=[];\n'+html[html.index('function clearUI()'):]
+    html=(html.replace('，恢复后可重新开启录音','').replace('{{fflate.min.js}}','').replace('本机存储 · 不上传','正式采集 · 每题标注后同步至电脑 E 盘')
+          .replace('03　导出','03　同步').replace('存档退出','放弃本题').replace('保存并返回工作台','放弃本题')
+          .replace('自动保存到本机','待标注后同步').replace("iconBtn('hint','分步提示','hint()')+",''))
+    js='\n'.join((BASE/(k+'.js')).read_text(encoding='utf-8-sig') for k in ['common',role])
+    return html.replace('</script></html>', '\n'+js+'\n</script></html>').encode()
+
+
+class Handler(BaseHTTPRequestHandler):
+    def log_message(self,*args):
+        pass
+
+    def reply(self,status,data):
+        self.send_response(status)
+        self.send_header('Cache-Control','no-store')
+        self.send_header('Referrer-Policy','no-referrer')
+        self.send_header('X-Frame-Options','DENY')
+        self.send_header('Content-Security-Policy',"default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'self'; img-src data:; form-action 'none'")
+        self.send_header('Content-Type',('text/html' if self.command=='GET' else 'application/json')+'; charset=utf-8')
+        self.send_header('Content-Length',str(len(data)))
+        self.end_headers()
+        self.wfile.write(data)
+
+    def do_GET(self):
+        if self.path!='/':
+            return self.reply(404,b'')
+        self.reply(200,self.server.page)
+
+    def do_POST(self):
+        if (self.headers.get('Host')!=self.server.address or
+            not secrets.compare_digest(self.headers.get('Authorization','').encode(),self.server.token)
+            or self.path not in self.server.routes):
+            return self.reply(403,b'{}')
+        try:
+            size=int(self.headers['Content-Length'])
+            if not 0<size<=32*1024**2:
+                return self.reply(413,b'{}')
+            raw=self.rfile.read(size)
+            d=json.loads(raw)
+            with LOCK, closing(database()) as db, db:
+                status,result=api(db,self.path,d,raw)
+        except (ValueError,TypeError,KeyError,IndexError,RecursionError):
+            status,result=422,{}
+        except sqlite3.IntegrityError:
+            status,result=409,{}
+        except (sqlite3.Error,OSError):
+            status,result=503,{}
+        self.reply(status,json.dumps(result).encode())
+
+
+class Server(ThreadingHTTPServer):
+    def get_request(self):
+        sock,addr=super().get_request()
+        sock.settimeout(30)
+        if self.ctx:
+            sock=self.ctx.wrap_socket(sock,server_side=True,do_handshake_on_connect=False)
+        return sock,addr
+
+    def handle_error(self,*args):
+        pass
+
+
+def start(ip,port=8443,local=8787):
+    global URL,QR,FP
+    if ROOT.resolve().drive.upper()!='E:' or ROOT.is_symlink():
+        raise ValueError('需要 E 盘')
+    ROOT.mkdir(exist_ok=True)
+    with closing(database()) as db:
+        db.executescript('''create table if not exists answers(
+          id text primary key,sid text,uid text,qid text,stamp text,n integer,body blob,unique(sid,qid));
+          create table if not exists withdrawn(sid text primary key);''')
+    ctx,FP=certificate(ip)
+    token=secrets.token_urlsafe(32)
+    URL=f'https://{ip}:{port}/#{token}'
+    QR=segno.make(URL,micro=False).svg_data_uri(scale=5)
+    admin=f'http://127.0.0.1:{local}/#{ADMIN}'
+    servers=[]
+    for host,p,role,key,routes,tls in [
+        ('127.0.0.1',local,'admin',ADMIN,['/list','/get','/remove','/export'],None),
+        (ip,port,'tablet',token,['/submit'],ctx)]:
+        srv=Server((host,p),Handler)
+        srv.address=f'{host}:{p}'
+        srv.ctx=tls
+        srv.token=('Bearer '+key).encode()
+        srv.routes=routes
+        srv.page=page(role)
+        servers.append(srv)
+    for srv in servers:
+        threading.Thread(target=srv.serve_forever,daemon=True).start()
+    (ROOT/'管理入口.html').write_text(f'<meta charset=utf-8><meta http-equiv="refresh" content="0;url={admin}"><a href="{admin}">管理</a>',encoding='utf8')
+    return servers
+
+
+if __name__=='__main__':
+    import sys
+    ips=[ip for ip in socket.gethostbyname_ex(socket.gethostname())[2] if ip.startswith(('192.168.','10.','172.')) and ipaddress.ip_address(ip).is_private]
+    ip=sys.argv[1] if len(sys.argv)>1 else ips[0] if ips else '127.0.0.1'
+    if not (ipaddress.ip_address(ip).is_private and ':' not in ip):
+        raise ValueError('仅支持私有 IPv4')
+    services=start(ip)
+    print('InkMind',ip,'Ctrl+C 停止。结束前请确认全部平板同步完成。')
+    os.startfile(ROOT/'管理入口.html')
+    threading.Event().wait()
