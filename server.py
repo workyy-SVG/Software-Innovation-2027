@@ -6,6 +6,7 @@ from contextlib import closing
 from pathlib import Path
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import segno
+import formula_service
 from cryptography import x509
 from cryptography.hazmat.primitives import hashes, serialization
 from cryptography.hazmat.primitives.asymmetric import ec
@@ -43,7 +44,7 @@ def database():
 
 def valid(d):
     a = d['attempt']
-    return (d['consent'] is True and d['audio_allowed'] is False and a['audio'] == []
+    return (formula_service.valid_formulas(a) and d['consent'] is True and d['audio_allowed'] is False and a['audio'] == []
             and all(re.fullmatch('[a-zA-Z0-9_-]{1,24}', d[k]) for k in ('auth_id','user_id'))
             and all(re.fullmatch('[A-F0-9]{12}', v) for v in (d['session_id'], a['attempt_id']))
             and re.fullmatch('Q[1-9][0-9]{0,4}', a['question_id']) and a['status'] in ('done','review')
@@ -78,6 +79,8 @@ def api(db,path,d,raw):
             if previous['attempt']['status']!='review' or a['status']!='done':
                 return 409, {}
             previous['attempt'].update(status='done',labels=a['labels'])
+            if 'formulas' in a:
+                previous['attempt']['formulas']=a['formulas']
             if previous!=d:
                 return 409, {}
             db.execute('update answers set n=?,body=? where id=?',(len(a['labels']),raw,key))
@@ -130,6 +133,8 @@ def page(role):
         html=html.replace('提交后本题停止书写。','确认后自动同步笔迹，标注完成后更新同一条记录。')
         html=html.replace('q.labels=candidates();','q.labels=candidates();startInkSync();')
         html=html.replace("btn('放弃本题','leave()')","btn('返回工作台','leave()')")
+        js+='\n'+(BASE/'formula_ui.js').read_text(encoding='utf8')
+        html=html.replace('</style>', '</style><script>'+(BASE/'src/katex.min.js').read_text(encoding='utf8')+'</script>',1)
         sheet=html.replace('</script></html>', '\n'+js+'\n</script></html>')
         read=lambda name:(BASE/'src'/name).read_text(encoding='utf-8-sig')
         main=read('main.html')
@@ -172,10 +177,15 @@ class Handler(BaseHTTPRequestHandler):
             size=int(self.headers['Content-Length'])
             if not 0<size<=32*1024**2:
                 return self.reply(413,b'{}')
+            if self.path=='/formula' and size>200000:
+                return self.reply(413,b'{}')
             raw=self.rfile.read(size)
             d=json.loads(raw)
-            with LOCK, closing(database()) as db, db:
-                status,result=api(db,self.path,d,raw)
+            if self.path=='/formula':
+                status,result=formula_service.recognize(d)
+            else:
+                with LOCK, closing(database()) as db, db:
+                    status,result=api(db,self.path,d,raw)
         except (ValueError,TypeError,KeyError,IndexError,RecursionError):
             status,result=422,{}
         except sqlite3.IntegrityError:
@@ -217,7 +227,7 @@ def start(ip,port=8444,local=8788,entry='管理入口.html'):
     servers=[]
     for host,p,role,key,routes,tls in [
         ('127.0.0.1',local,'admin',ADMIN,['/list','/get','/remove','/export'],None),
-        (ip,port,'tablet',token,['/submit'],ctx)]:
+        (ip,port,'tablet',token,['/submit','/formula'],ctx)]:
         srv=Server((host,p),Handler)
         srv.address=f'{host}:{p}'
         srv.ctx=tls

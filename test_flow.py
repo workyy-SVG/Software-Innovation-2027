@@ -25,6 +25,18 @@ with tempfile.TemporaryDirectory(dir=server.BASE) as tmp:
                 rows=(server.ROOT/'analysis/features.jsonl').read_text(encoding='utf8').splitlines()
                 assert sorted(json.loads(r)['bank_id'] for r in rows)==['C18','C60']
                 assert result['totals']['eligible']==2
+                if os.getenv('TEST_FORMULA')=='1':
+                    with closing(sqlite3.connect(source)) as db:
+                        answers=[json.loads(r[0])['attempt'] for r in db.execute('select body from answers')]
+                    assert len(answers)==2
+                    for a in answers:
+                        entry,=a['formulas']
+                        assert a['status']=='done' and a['labels'] and entry['model']=='mathwriting-extended'
+                        assert 0 < entry['box'][0] < entry['box'][2] < 1
+                        if a['bank_id']=='C60':
+                            assert entry['source']=='manual' and entry['latex']=='x^{2}+42'
+                        else:
+                            assert entry['source']=='candidate' and entry['latex']==entry['candidates'][0]
             else:
                 assert result['totals']['attempts']==60
     finally:

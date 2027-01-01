@@ -53,6 +53,7 @@ function showLabelProgress(){
 const renderReview=review
 review=function(i){
  renderReview(i)
+ formulaPanel()
  showLabelProgress()
  $('form').addEventListener('input',showLabelProgress)
  const button=app.querySelector('button[onclick="accept()"]')

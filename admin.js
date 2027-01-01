@@ -39,5 +39,16 @@ async function inspectRow(i){
   step()
  }}))
  app.querySelector('.panel').innerHTML='<h2>'+esc(d.user_id)+' · '+esc(q.question_id)+'</h2><p>授权单 '+esc(d.auth_id)+'　'+esc(q.result)+'</p>'+(q.status==='review'?'<p>笔迹已收 · 待标注</p>':'')+q.labels.map(x=>'<p><b>'+sec(x.start-q.start)+' – '+sec(x.end-q.start)+'　'+esc(x.state)+'</b><br>'+[x.reason,x.preference,x.confidence,x.behaviors,x.note].map(esc).join(' · ')+'</p>').join('')
+ if(d.attempt.formulas?.length){
+  const list=document.createElement('section')
+  list.className='fx-saved'
+  list.textContent='已确认公式 · LaTeX'
+  for(const entry of d.attempt.formulas){
+   const row=document.createElement('p')
+   row.textContent=(entry.source==='manual'?'手动修正':'候选确认')+' · '+entry.latex
+   list.append(row)
+  }
+  app.querySelector('.panel').append(list)
+ }
 }
 if(accessKey)records()
