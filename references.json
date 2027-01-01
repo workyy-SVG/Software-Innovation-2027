@@ -1,0 +1,302 @@
+{
+  "C01": {
+    "title": "正弦基本极限",
+    "latex": "\\lim_{u\\to0}\\frac{\\sin u}{u}=1",
+    "note": "让正弦的自变量与分母一致。"
+  },
+  "C02": {
+    "title": "平方差公式",
+    "latex": "a^2-b^2=(a-b)(a+b)",
+    "note": "先分解分子，再观察可约去的因子。"
+  },
+  "C03": {
+    "title": "对数的局部近似",
+    "latex": "\\ln(1+u)=u+o(u)\\quad(u\\to0)",
+    "note": "比较分子和分母的最低阶项。"
+  },
+  "C04": {
+    "title": "负幂的极限",
+    "latex": "\\lim_{x\\to+\\infty}x^{-k}=0\\quad(k>0)",
+    "note": "分子分母同除以最高次幂。"
+  },
+  "C05": {
+    "title": "半角恒等式",
+    "latex": "1-\\cos u=2\\sin^2(u/2)",
+    "note": "把余弦差转化为正弦的平方。"
+  },
+  "C06": {
+    "title": "指数函数展开",
+    "latex": "e^u=1+u+\\frac{u^2}{2}+o(u^2)",
+    "note": "展开到分母对应的阶数。"
+  },
+  "C07": {
+    "title": "根式有理化",
+    "latex": "\\sqrt a-\\sqrt b=\\frac{a-b}{\\sqrt a+\\sqrt b}",
+    "note": "两根式有意义且分母非零时使用。"
+  },
+  "C08": {
+    "title": "指数型极限",
+    "latex": "(1+u)^v=\\exp(v\\ln(1+u))",
+    "note": "底数为正时先研究指数的极限。"
+  },
+  "C09": {
+    "title": "三阶展开",
+    "latex": "\\tan u=u+\\frac{u^3}{3}+o(u^3)",
+    "note": "一阶项抵消后继续比较高阶项。"
+  },
+  "C10": {
+    "title": "二阶泰勒公式",
+    "latex": "f(x)=f(0)+f'(0)x+\\frac{f''(0)}2 x^2+o(x^2)",
+    "note": "若商有有限极限，分子中低于分母阶数的项应消失。"
+  },
+  "C11": {
+    "title": "复合函数求导",
+    "latex": "(u^n)'=nu^{n-1}u'",
+    "note": "先对外层求导，再乘内层导数。"
+  },
+  "C12": {
+    "title": "乘积法则",
+    "latex": "(uv)'=u'v+uv'",
+    "note": "两个因子都随自变量变化。"
+  },
+  "C13": {
+    "title": "对数求导",
+    "latex": "(\\ln u)'=\\frac{u'}u\\quad(u>0)",
+    "note": "注意真数的导数。"
+  },
+  "C14": {
+    "title": "一阶微分",
+    "latex": "dy=f'(x_0)\\,dx",
+    "note": "先求导，再代入指定点。"
+  },
+  "C15": {
+    "title": "对数求导法",
+    "latex": "\\ln(u^v)=v\\ln u,\\quad(\\ln y)'=y'/y",
+    "note": "底数和函数值为正时，可先取对数。"
+  },
+  "C16": {
+    "title": "隐函数切线",
+    "latex": "F_x(P)(x-x_0)+F_y(P)(y-y_0)=0",
+    "note": "把曲线写为等值线，检查该点梯度非零。"
+  },
+  "C17": {
+    "title": "乘积的二阶导数",
+    "latex": "(uv)''=u''v+2u'v'+uv''",
+    "note": "注意中间项系数。"
+  },
+  "C18": {
+    "title": "单调性判别",
+    "latex": "f'>0\\Rightarrow f\\nearrow,\\quad f'<0\\Rightarrow f\\searrow",
+    "note": "用导数零点或不可导点划分区间。"
+  },
+  "C19": {
+    "title": "参数曲线二阶导数",
+    "latex": "\\frac{d^2y}{dx^2}=\\frac{1}{x'}\\frac{d}{dt}\\left(\\frac{y'}{x'}\\right)",
+    "note": "撇号表示对参数求导，要求 x′ 非零。"
+  },
+  "C20": {
+    "title": "闭区间最值",
+    "latex": "S=\\{a,b\\}\\cup\\{x\\in(a,b):f'(x)=0\\}",
+    "note": "本题处处可导，比较候选点的函数值。"
+  },
+  "C21": {
+    "title": "幂函数积分",
+    "latex": "\\int x^n\\,dx=\\frac{x^{n+1}}{n+1}+C\\quad(n\\ne-1)",
+    "note": "按线性性质逐项积分。"
+  },
+  "C22": {
+    "title": "对数型积分",
+    "latex": "\\int\\frac{du}{u}=\\ln|u|+C",
+    "note": "对照分母的微分与分子。"
+  },
+  "C23": {
+    "title": "复合函数换元",
+    "latex": "u=ax+b,\\quad dx=\\frac{du}{a}\\quad(a\\ne0)",
+    "note": "别漏掉常数系数。"
+  },
+  "C24": {
+    "title": "三角换元",
+    "latex": "x=\\tan t,\\quad dx=\\sec^2t\\,dt,\\quad 1+\\tan^2t=\\sec^2t",
+    "note": "选择正切函数单调且可逆的区间。"
+  },
+  "C25": {
+    "title": "分部积分",
+    "latex": "\\int u\\,dv=uv-\\int v\\,du",
+    "note": "优先让对数因子求导。"
+  },
+  "C26": {
+    "title": "指数换元",
+    "latex": "\\int e^u\\,du=e^u+C",
+    "note": "观察指数的微分。"
+  },
+  "C27": {
+    "title": "部分分式",
+    "latex": "\\frac1{(x-a)(x-b)}=\\frac1{a-b}\\left(\\frac1{x-a}-\\frac1{x-b}\\right)",
+    "note": "两根不同时可拆分为简单分式。"
+  },
+  "C28": {
+    "title": "降幂公式",
+    "latex": "\\sin^2u=\\frac{1-\\cos(2u)}{2}",
+    "note": "将平方转化为二倍角。"
+  },
+  "C29": {
+    "title": "多项式降次",
+    "latex": "\\int P(x)e^x\\,dx=P(x)e^x-\\int P'(x)e^x\\,dx",
+    "note": "重复分部积分直到多项式变成常数。"
+  },
+  "C30": {
+    "title": "循环分部积分",
+    "latex": "\\int u\\,dv=uv-\\int v\\,du",
+    "note": "连续分部积分，原积分再出现时移项合并。"
+  },
+  "C31": {
+    "title": "定积分换元",
+    "latex": "\\int_a^b f(g(x))g'(x)\\,dx=\\int_{g(a)}^{g(b)}f(u)\\,du",
+    "note": "上下限随新变量一起变化。"
+  },
+  "C32": {
+    "title": "牛顿–莱布尼茨公式",
+    "latex": "\\int_a^b F'(x)\\,dx=F(b)-F(a)",
+    "note": "先找到一个原函数。"
+  },
+  "C33": {
+    "title": "对称区间积分",
+    "latex": "\\int_{-a}^a f(x)\\,dx=\\int_0^a[f(x)+f(-x)]\\,dx",
+    "note": "分别考察奇函数项和偶函数项。"
+  },
+  "C34": {
+    "title": "三角函数原函数",
+    "latex": "(-\\cos x)'=\\sin x",
+    "note": "代入上下限时注意负号。"
+  },
+  "C35": {
+    "title": "定积分分部积分",
+    "latex": "\\int_a^b u\\,dv=[uv]_a^b-\\int_a^b v\\,du",
+    "note": "边界项也要计算。"
+  },
+  "C36": {
+    "title": "积分区间可加性",
+    "latex": "\\int_a^b f=\\int_a^c f+\\int_c^b f",
+    "note": "在绝对值内部变号处拆开区间。"
+  },
+  "C37": {
+    "title": "反常积分定义",
+    "latex": "\\int_0^b f(x)\\,dx=\\lim_{\\epsilon\\to0^+}\\int_\\epsilon^b f(x)\\,dx",
+    "note": "用有限极限判断端点处是否收敛。"
+  },
+  "C38": {
+    "title": "变上限积分求导",
+    "latex": "\\frac{d}{dx}\\int_a^{u(x)}f(t)\\,dt=f(u(x))u'(x)",
+    "note": "被积函数连续时注意上限的导数。"
+  },
+  "C39": {
+    "title": "反正切微分",
+    "latex": "d(\\arctan x)=\\frac{dx}{1+x^2}",
+    "note": "结合分部积分简化被积函数。"
+  },
+  "C40": {
+    "title": "对数微分",
+    "latex": "d\\ln(1+x)=\\frac{dx}{1+x}",
+    "note": "可将另一个因子视为常数 1。"
+  },
+  "C41": {
+    "title": "偏导数定义",
+    "latex": "f_x=\\lim_{h\\to0}\\frac{f(x+h,y)-f(x,y)}h",
+    "note": "对一个变量求导时，另一个变量视作常数。"
+  },
+  "C42": {
+    "title": "全微分",
+    "latex": "dz=f_x(P)\\,dx+f_y(P)\\,dy",
+    "note": "先求偏导，再代入指定点。"
+  },
+  "C43": {
+    "title": "梯度向量",
+    "latex": "\\nabla f(P)=(f_x(P),f_y(P))",
+    "note": "按变量顺序排列偏导数。"
+  },
+  "C44": {
+    "title": "混合偏导",
+    "latex": "\\frac{\\partial^2f}{\\partial y\\partial x}=\\frac{\\partial}{\\partial y}\\left(\\frac{\\partial f}{\\partial x}\\right)",
+    "note": "从内到外依次求导。"
+  },
+  "C45": {
+    "title": "方向导数",
+    "latex": "D_{\\mathbf u}f=\\nabla f\\cdot\\mathbf u,\\quad\\mathbf u=\\frac{\\mathbf v}{\\|\\mathbf v\\|}",
+    "note": "先将方向向量单位化。"
+  },
+  "C46": {
+    "title": "多元链式法则",
+    "latex": "\\frac{dz}{dt}=z_x\\frac{dx}{dt}+z_y\\frac{dy}{dt}",
+    "note": "沿两条变量路径分别求导后相加。"
+  },
+  "C47": {
+    "title": "切平面方程",
+    "latex": "z-z_0=f_x(P)(x-x_0)+f_y(P)(y-y_0)",
+    "note": "在给定点计算两个方向的斜率。"
+  },
+  "C48": {
+    "title": "二次式配方",
+    "latex": "at^2+bt=a\\left(t+\\frac{b}{2a}\\right)^2-\\frac{b^2}{4a}",
+    "note": "分别配方，利用正系数平方项非负。"
+  },
+  "C49": {
+    "title": "路径检验",
+    "latex": "L_m=\\lim_{t\\to0}f(t,mt)",
+    "note": "若两条路径极限不同，总极限不存在；路径相同不能单独证明存在。"
+  },
+  "C50": {
+    "title": "拉格朗日乘子法",
+    "latex": "\\nabla f=\\lambda\\nabla g,\\quad g(x,y)=0",
+    "note": "把约束移到等号左边，比较候选点的目标值。"
+  },
+  "C51": {
+    "title": "曲线间面积",
+    "latex": "A=\\int_a^b|f(x)-g(x)|\\,dx",
+    "note": "先判断上下边界。"
+  },
+  "C52": {
+    "title": "速度与位移",
+    "latex": "\\Delta s=\\int_{t_1}^{t_2}v(t)\\,dt",
+    "note": "位移保留速度的正负号。"
+  },
+  "C53": {
+    "title": "函数平均值",
+    "latex": "\\bar f=\\frac1{b-a}\\int_a^b f(x)\\,dx",
+    "note": "积分后除以区间长度。"
+  },
+  "C54": {
+    "title": "相关变化率",
+    "latex": "A=\\pi r^2,\\quad\\frac{dA}{dt}=\\frac{dA}{dr}\\frac{dr}{dt}",
+    "note": "先对时间求导，再代入瞬时半径。"
+  },
+  "C55": {
+    "title": "矩形的周长与面积",
+    "latex": "P=2(a+b),\\quad S=ab",
+    "note": "利用周长约束消去一个变量。"
+  },
+  "C56": {
+    "title": "圆盘法",
+    "latex": "V=\\pi\\int_a^b R(x)^2\\,dx",
+    "note": "取垂直旋转轴的截面半径。"
+  },
+  "C57": {
+    "title": "局部线性近似",
+    "latex": "f(a+h)\\approx f(a)+f'(a)h",
+    "note": "选取靠近目标且容易计算的基准点。"
+  },
+  "C58": {
+    "title": "分离变量",
+    "latex": "y'=g(x)h(y)\\Rightarrow\\frac{dy}{h(y)}=g(x)\\,dx",
+    "note": "在 h(y) 非零的区间积分，再用初值确定常数。"
+  },
+  "C59": {
+    "title": "无盖盒体积",
+    "latex": "V=S_{\\text{底}}h,\\quad S_{\\text{底}}=(L-2h)^2",
+    "note": "用剪去的边长表示高度，注意可行范围。"
+  },
+  "C60": {
+    "title": "薄片质量",
+    "latex": "M=\\iint_D\\rho(x,y)\\,dA",
+    "note": "按三角形边界写出内外层积分限。"
+  }
+}

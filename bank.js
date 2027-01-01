@@ -42,3 +42,27 @@ hint=()=>{
  save()
  popup('<h2>'+item.id+' · 提示 '+q.hints+' / 3</h2>'+item.hints.slice(0,q.hints).map(x=>'<p>'+esc(x)+'</p>').join('')+(q.hints<3?btn('下一步提示','hint()','primary'):''))
 }
+
+// The reference card is optional and distinct from the progressive hints.
+const makeWritingLayout=dockUI
+dockUI=function(){
+ makeWritingLayout()
+ const card=calculus.find(item=>item.id===q.bank_id)?.reference
+ if(!card)return
+ const open=document.createElement('button')
+ open.id='reference-open'
+ open.className='soft'
+ open.textContent='查看公式'
+ open.onclick=()=>{
+  if(mode!=='writing'||pen||q.paused)return
+  popup('<div class="reference-card"><small></small><h2></h2><div class="reference-math"></div><p></p></div>')
+  const panel=$('dlg').querySelector('.reference-card')
+  panel.querySelector('small').textContent=q.bank_id+' · 公式参考'
+  panel.querySelector('h2').textContent=card.title
+  panel.querySelector('p').textContent=card.note
+  katex.render(card.latex,panel.querySelector('.reference-math'),{output:'mathml',displayMode:true,trust:false})
+  eventLog('formula_view',{bank_id:q.bank_id,before_writing:!q.actions.some(a=>a.type==='pen')})
+  save()
+ }
+ app.querySelector('.prompt').append(open)
+}

@@ -39,6 +39,22 @@ async function inspectRow(i){
   step()
  }}))
  app.querySelector('.panel').innerHTML='<h2>'+esc(d.user_id)+' · '+esc(q.question_id)+'</h2><p>授权单 '+esc(d.auth_id)+'　'+esc(q.result)+'</p>'+(q.status==='review'?'<p>笔迹已收 · 待标注</p>':'')+q.labels.map(x=>'<p><b>'+sec(x.start-q.start)+' – '+sec(x.end-q.start)+'　'+esc(x.state)+'</b><br>'+[x.reason,x.preference,x.confidence,x.behaviors,x.note].map(esc).join(' · ')+'</p>').join('')
+ const views=d.attempt.actions.filter(e=>e.type==='formula_view')
+ if(views.length){
+  const note=document.createElement('p')
+  note.textContent='查看公式 '+views.length+' 次 · 首次'+(views[0].before_writing?'在落笔前':'在书写中')
+  app.querySelector('.panel').append(note)
+ }
+ if(d.attempt.formula_history?.length){
+  const history=document.createElement('details')
+  history.innerHTML='<summary>历史草稿（不作答案）</summary>'
+  for(const item of d.attempt.formula_history){
+   const line=document.createElement('p')
+   line.textContent=[item.latex,...item.candidates].filter(Boolean).join(' · ')
+   history.append(line)
+  }
+  app.querySelector('.panel').append(history)
+ }
  if(d.attempt.formula_draft){
   const draft=d.attempt.formula_draft
   const panel=document.createElement('details')

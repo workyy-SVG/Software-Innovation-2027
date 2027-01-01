@@ -148,18 +148,31 @@ def serve():
         print(json.dumps([t for t in group if len(t) <= 1024]), flush=True)
 
 
-FIELDS = ("formula_revision", "formulas", "formula_draft")
+FIELDS = ("formula_revision", "formulas", "formula_draft", "formula_history")
 
 
 def valid_formulas(attempt):
     if not valid_entries(attempt):
         return False
     if "formula_revision" not in attempt:
-        return "formula_draft" not in attempt
+        return "formula_draft" not in attempt and "formula_history" not in attempt
     rev = attempt["formula_revision"]
     if type(rev) is not int or not 1 <= rev <= 2**53 - 1 or attempt["status"] != "done":
         return False
-    draft = attempt.get("formula_draft")
+    history = attempt.get("formula_history", [])
+    if (
+        not isinstance(history, list)
+        or len(history) > 8
+        or not all(
+            isinstance(item, dict) and item.get("index") == -1 and valid_draft(item, 0)
+            for item in history
+        )
+    ):
+        return False
+    return valid_draft(attempt.get("formula_draft"), len(attempt.get("formulas", [])))
+
+
+def valid_draft(draft, count):
     if draft is None:
         return True
     if not isinstance(draft, dict) or set(draft) != {
@@ -171,7 +184,7 @@ def valid_formulas(attempt):
     }:
         return False
     index = draft["index"]
-    if type(index) is not int or not -1 <= index < len(attempt.get("formulas", [])):
+    if type(index) is not int or not -1 <= index < count:
         return False
     entry = draft.copy()
     del entry["index"]
@@ -199,6 +212,18 @@ def merge_progress(attempt, incoming):
             new == old and any(attempt.get(k) != incoming.get(k) for k in FIELDS)
         ):
             return False
+    # A newer revision alone is not authority to erase a pending correction.
+    pending = attempt.get("formula_draft")
+    if pending and not incoming.get("formula_draft"):
+        history = incoming.get("formula_history", [])
+        archived = dict(pending, index=-1) in history or (
+            history and history != attempt.get("formula_history", [])
+        )
+        confirmed = incoming.get("formulas", []) != attempt.get(
+            "formulas", []
+        ) and bool(incoming.get("formulas"))
+        if not archived and not confirmed:
+            return False
     for key in FIELDS:
         if key in incoming:
             attempt[key] = incoming[key]
@@ -212,7 +237,7 @@ def save_progress(db, data):
     progress = data["progress"]
     if (
         not isinstance(progress, dict)
-        or set(progress) != set(FIELDS)
+        or set(progress) not in (set(FIELDS), set(FIELDS[:-1]))
         or not valid_formulas(dict(progress, status="done"))
     ):
         return 422, {}

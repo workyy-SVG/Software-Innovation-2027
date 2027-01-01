@@ -20,8 +20,11 @@ with tempfile.TemporaryDirectory(dir=server.BASE) as tmp:
             result=prepare(source,ids,server.ROOT/'analysis')
             print(result)
             assert not result['excluded']
+            import json
+            clean=(server.ROOT/'analysis/clean.jsonl').read_text(encoding='utf8').splitlines()
+            viewed=[json.loads(line)['summary']['formula_views'] for line in clean]
+            assert sum(viewed)==(1 if script=='test_workspace.cjs' else 60)
             if script=='test_workspace.cjs':
-                import json
                 rows=(server.ROOT/'analysis/features.jsonl').read_text(encoding='utf8').splitlines()
                 assert sorted(json.loads(r)['bank_id'] for r in rows)==['C18','C60']
                 assert result['totals']['eligible']==2
@@ -30,7 +33,11 @@ with tempfile.TemporaryDirectory(dir=server.BASE) as tmp:
                         answers=[json.loads(r[0])['attempt'] for r in db.execute('select body from answers')]
                     assert len(answers)==2
                     for a in answers:
+                        assert any(h['latex'].replace(' ','') in ['x^2+42','x^{2}+42'] and len(h['candidates'])==4 for h in a['formula_history'])
                         assert a['formula_draft']['latex']=='x^{'
+                        views=[e for e in a['actions'] if e['type']=='formula_view']
+                        assert len(views)==int(a['bank_id']=='C60')
+                        assert all(e['before_writing'] and e['bank_id']==a['bank_id'] for e in views)
                         assert len(a['formula_draft']['candidates'])==4
                         entry,=a['formulas']
                         assert a['status']=='done' and a['labels'] and entry['model']=='mathwriting-extended'

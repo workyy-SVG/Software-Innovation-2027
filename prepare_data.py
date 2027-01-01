@@ -15,7 +15,7 @@ BASE = Path(__file__).resolve().parent
 BANK = {x['id']: x for x in json.loads((BASE/'calculus.json').read_text(encoding='utf8'))}
 LIMIT = 32 * 1024**2
 STATES = {'Fluent', 'Thinking', 'Stuck', 'OffTask', 'Unknown'}
-EVENTS = set('pen erase undo redo clear question_start submit viewport hint help_request away return suspend resume'.split())
+EVENTS = set('pen erase undo redo clear question_start submit viewport hint formula_view help_request away return suspend resume'.split())
 
 
 def require(ok, reason):
@@ -157,7 +157,7 @@ def features(a, strokes, breaks, left, right, final=False):
     gaps.append(max(0,right-cursor))
     away = sum(max(0,min(right,v)-max(left,u)) for u,v in breaks)
     edits = Counter(e['type'] for e in a['actions'] if left<=e['t']<right)
-    return dict(duration_ms=right-left,away_ms=away,pen_strokes=counts['pen'],
+    return dict(formula_views=edits["formula_view"],duration_ms=right-left,away_ms=away,pen_strokes=counts['pen'],
                 erases=counts['erase'],undo=edits['undo'],redo=edits['redo'],clear=edits['clear'],
                 max_idle_ms=max(gaps),idle_2s=sum(x>=2000 for x in gaps),
                 path_widths=distance,speed_median=statistics.median(speeds) if speeds else None,

@@ -98,3 +98,19 @@ select,input[type=text],textarea{font-size:16px;min-height:44px}
  .fx-dialog .fx-title:first-child{position:static}
  #fx-keys{grid-template-columns:repeat(9,minmax(0,1fr))}
 }
+.book .prompt{flex-wrap:wrap}
+#reference-open{flex:none;min-height:44px;margin-left:auto;color:var(--ink);background:var(--tint);font-weight:600}
+#dlg:has(.reference-card){width:min(92vw,540px);max-height:88dvh;overflow:auto}
+.reference-card small{color:var(--ink);font-weight:600}
+.reference-card h2{font-size:20px;margin:8px 0 16px}
+.reference-math{background:var(--tint);padding:18px 10px;border-radius:12px;overflow-x:auto;font-size:clamp(17px,4.5vw,23px)}
+.reference-math math{width:max-content;margin:auto}
+.fx-history{width:100%;padding:8px 0}
+.fx-history summary{cursor:pointer;color:var(--ink);padding:6px}
+.fx-history button{width:100%;display:flex;align-items:center;gap:10px;margin:5px 0}
+.fx-history button span{overflow:auto;flex:1}
+@media(max-width:600px){
+ .book .prompt #stat{display:none}
+ .book .prompt b{flex:1 1 60%;overflow-wrap:anywhere}
+ #reference-open{padding:6px 9px}
+}

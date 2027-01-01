@@ -75,3 +75,26 @@ class FormulaServiceTests(unittest.TestCase):
         db.execute("update answers set body=?", (json.dumps(row),))
         data["progress"]["formula_revision"] = 3
         self.assertEqual(save_progress(db, data)[0], 409)
+
+    def test_blank_revision_cannot_erase_draft(self):
+        from formula_service import merge_progress
+
+        draft = dict(
+            index=-1,
+            box=[0, 0, 1, 1],
+            latex="x+1",
+            candidates=["x", "X", "y", "z"],
+            model=VERSION,
+        )
+        attempt = dict(
+            formula_revision=6, formula_draft=draft, formulas=[], formula_history=[]
+        )
+        empty = dict(
+            formula_revision=7, formula_draft=None, formulas=[], formula_history=[]
+        )
+        self.assertFalse(merge_progress(attempt, empty))
+        self.assertEqual(attempt["formula_draft"], draft)
+        self.assertTrue(merge_progress(attempt, empty | dict(formula_history=[draft])))
+        self.assertEqual(
+            attempt["formula_history"][0]["candidates"], draft["candidates"]
+        )

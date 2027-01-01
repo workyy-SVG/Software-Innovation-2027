@@ -10,6 +10,7 @@ function fxProgress(){
 function saveFormulaSoon(immediate=false){
  q.formula_revision=(q.formula_revision||0)+1
  q.formulas??=[]
+ q.formula_history??=[]
  q.formula_draft??=null
  fxProgress()
  clearTimeout(fxTimer)
@@ -22,7 +23,7 @@ async function flushFormula(){
  fxBusy=true
  try{
   const ack=await request('formula-draft',{session_id:s.session_id,attempt_id:current.attempt_id,
-   progress:{formula_revision,formulas,formula_draft}})
+   progress:{formula_revision,formulas,formula_draft,formula_history:current.formula_history}})
   if(ack.saved!==current.attempt_id||ack.revision!==formula_revision)throw Error()
   fxAcks.set(current,formula_revision)
   if(q===current)fxProgress()
@@ -53,6 +54,12 @@ function formulaPreview(target,latex){
  }catch{return false}
 }
 
+function archiveFormula(item){
+ if(!item||(!item.latex.trim()&&!item.candidates.length))return
+ const {latex,candidates,model,box}=item
+ const snapshot={index:-1,latex,candidates,model,box}
+ q.formula_history=[snapshot,...(q.formula_history||[]).filter(x=>JSON.stringify(x)!==JSON.stringify(snapshot))].slice(0,8)
+}
 function formulaPanel(){
  const host=document.createElement('div')
  host.className='fx-panel'
@@ -71,6 +78,25 @@ function formulaPanel(){
   const sync=document.createElement('small')
   sync.className='fx-sync'
   host.append(add,note,sync)
+  if(q.formula_history?.length){
+   const history=document.createElement('details')
+   history.className='fx-history'
+   history.innerHTML='<summary>找回历史草稿（'+q.formula_history.length+'）</summary>'
+   for(const item of q.formula_history){
+    const restore=document.createElement('button'),sample=document.createElement('span')
+    if(!formulaPreview(sample,item.latex||item.candidates[0]))sample.textContent='未完成公式'
+    restore.append(sample,'恢复为草稿')
+    restore.disabled=entries.length>=20
+    restore.onclick=()=>{
+     archiveFormula(q.formula_draft)
+     q.formula_draft={...item}
+     saveFormulaSoon(true);refresh()
+     formulaEditor(-1,refresh)
+    }
+    history.append(restore)
+   }
+   host.append(history)
+  }
   fxProgress()
   entries.forEach((item,i)=>{
    const row=document.createElement('button'),math=document.createElement('span')
@@ -99,8 +125,8 @@ function formulaEditor(index,refresh){
   '<math-field id="fx-field" aria-label="可视化公式编辑" math-virtual-keyboard-policy="manual"></math-field>'+
   '<div id="fx-keys"></div><details id="fx-advanced"><summary>高级输入 · LaTeX</summary>'+
   '<textarea aria-label="LaTeX" rows="2" id="fx-text" maxlength="1024" autocapitalize="off"></textarea></details>'+
-  '<div id="fx-preview"></div><div class="fx-tools"><small class="fx-sync" role="status"></small>'+
-  '<button id="fx-delete">移除</button><button id="fx-save" class="primary">确认公式</button></div>'
+  '<button id="fx-delete">移除</button><div id="fx-preview"></div><div class="fx-tools"><small class="fx-sync" role="status"></small>'+
+  '<button id="fx-save" class="primary">确认公式</button></div>'
  document.body.append(modal)
  const page=$('fx-page'),rect=$('fx-box'),list=$('fx-list'),input=$('fx-text'),field=$('fx-field')
  const status=$('fx-status'),run=$('fx-run'),saveBtn=$('fx-save'),preview=$('fx-preview')
@@ -122,9 +148,10 @@ function formulaEditor(index,refresh){
   for(const [i,button] of Array.from(list.children).entries())
    button.setAttribute('aria-pressed',String(fixFormula(choices[i])===value))
   $('fx-delete').hidden=!previous&&!q.formula_draft
-  $('fx-delete').textContent=q.formula_draft?'放弃草稿':'移除'
+  $('fx-delete').textContent=q.formula_draft?'移入历史':'移除'
  }
  function remember(immediate=false){
+  if(q.formula_draft?.latex && (!input.value.trim()||immediate))archiveFormula(q.formula_draft)
   q.formula_draft={index,box,latex:input.value,candidates:choices,model}
   saveFormulaSoon(immediate)
   update()
@@ -213,9 +240,14 @@ function formulaEditor(index,refresh){
  keys()
  $('fx-delete').onclick=()=>{
   if(q.formula_draft){
-   if(!confirm('放弃这份草稿和其中的候选？'))return
+   if(!confirm('将草稿和候选移入历史？可在本题回顾页找回。'))return
+   archiveFormula(q.formula_draft)
    q.formula_draft=null
-  }else q.formulas.splice(index,1)
+  }else{
+   if(!confirm('移除这条已确认公式？可在历史草稿中找回。'))return
+   archiveFormula(q.formulas[index])
+   q.formulas.splice(index,1)
+  }
   saveFormulaSoon(true);modal.close()
  }
  $('fx-close').onclick=()=>modal.close()
@@ -226,7 +258,7 @@ function formulaEditor(index,refresh){
   if(!formulaPreview(preview,latex))return
   const item={box,latex,candidates:choices,model,source:choices.map(fixFormula).includes(latex)?'candidate':'manual'}
   q.formulas??=[]
-  if(previous)q.formulas[index]=item
+  if(previous){archiveFormula(previous);archiveFormula(q.formula_draft);q.formulas[index]=item}
   else q.formulas.push(item)
   q.formula_draft=null
   saveFormulaSoon(true);modal.close()
@@ -244,6 +276,7 @@ function formulaEditor(index,refresh){
    const data=await request('formula',{pixels})
    if(current!==revision)return
    if(data.candidates.length){
+    archiveFormula(q.formula_draft||previous)
     choices=data.candidates;model=data.model
     setText('');remember(true);populate()
     status.textContent='候选已生成，请点选最接近的一项，再修改或确认。'

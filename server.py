@@ -130,6 +130,9 @@ def page(role):
 
         js=js.replace('location.hash.slice(1)','parent.pairKey')
         bank=json.loads((BASE/'calculus.json').read_text(encoding='utf8'))
+        refs=json.loads((BASE/'references.json').read_text(encoding='utf8'))
+        for item in bank:
+            item['reference']=refs[item['id']]
         public=[{k:v for k,v in item.items() if k not in ('answer','mistake')} for item in bank]
         js='const calculus=parent.deskBank;\n'+(BASE/'bank.js').read_text(encoding='utf8')+'\n'+js
         html=html.replace('提交后本题停止书写。','确认后自动同步笔迹，标注完成后更新同一条记录。')
