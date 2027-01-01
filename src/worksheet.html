@@ -70,7 +70,7 @@ body{background:#f5f3fd;--ink:#744bd1!important;--tint:#eee8fc!important}.logo r
 <script>{{fflate.min.js}}</script><script>'use strict'
 const $=id=>document.getElementById(id),app=$('app'),nav=$('nav'),esc=x=>String(x??'').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;')
 const id=()=>Array.from(crypto.getRandomValues(new Uint8Array(6)),x=>x.toString(16).padStart(2,'0')).join('').toUpperCase()
-const bank=['求极限  lim (x→0) sin(3x) / x','求导  y = (x² + 1)³','计算不定积分  ∫ x ln(x) dx，x > 0','计算定积分  ∫₀¹ 2x cos(x²) dx','解方程组  2x + y = 7，x − y = 2','求极限  lim (x→0) (eˣ − 1 − x) / x²','求导  y = xˣ，x > 0','计算不定积分  ∫ x² eˣ dx','计算定积分  ∫₀¹ x arctan(x) dx','求矩阵 A 的行列式，A = [[2, 1], [3, 4]]','求矩阵 B 的逆，B = [[1, 2], [3, 5]]','讨论方程组 x + ay = 1，ax + y = 1 随 a 的解的情况']
+
 let db,s,q,zero,timer,raf,pen,rec,stream,parts,dirty=false,mode,view,tool,idx,head,playing,activeAudio,episode
 const now=()=>Math.max(0,Math.round(performance.now()-zero)),sec=t=>(t/1000).toFixed(1)+' s'
 function err(e){$('error').textContent='请暂停并导出备份。'+(e.message||e)}
@@ -102,13 +102,15 @@ app.innerHTML=`<div class="grid"><aside><div><small>INKMIND　 /　 手写研究
 ${btn('开始采集　→','begin(this)','primary wide')}</section></div>`}
 function guide(){popup('<h2>采集前检查</h2><p>先由主持人说明用途、保存期限和撤回方式，签署纸质授权。仅内部研究，比赛展示另行授权。可用单题体验测试压感、擦除和回放。请勿使用隐私浏览窗口。</p><p>横屏书写，手掌干扰时改用仅触控笔。每题完成后核对候选和普通片段，调整时间并标注。休息时按暂停。中途返回可在同一地址的本机记录中继续。</p><p>每场结束下载 ZIP 并交给负责人。清除浏览器数据或更换地址会导致记录不可见。删除本机记录不会删除已导出的副本。</p>')}
 async function begin(b){
-let u=$('uid').value.trim(),a=$('auth').value.trim(),g=$('group').value,questions=g==='设备校准'?['抄写 y = x² + 1，擦改一处，停笔 8 秒后计算 3 × 7。']:g=='自定义'?$('custom').value.split('\n').map(x=>x.trim()).filter(Boolean):bank.slice(0,g=='单题体验'?1:g=='试采 5 题'?5:12)
+let u=$('uid').value.trim(),a=$('auth').value.trim(),g=$('group').value,questions=g==='设备校准'?['抄写 y = x² + 1，擦改一处，停笔 8 秒后计算 3 × 7。']:g=='自定义'?$('custom').value.split('\n').map(x=>x.trim()).filter(Boolean):selectedProblems().map(item=>item.id+' · '+item.module+'　'+item.prompt)
 if(![u,a].every(t=>/^[a-zA-Z0-9_-]{1,24}$/.test(t))||!$('ok').checked||!questions.length)return alert('请填写匿名编号和授权单号（字母、数字、下划线或短横线），核对授权及题目。')
+selectedProblemsForSession=selectedProblems()
 b.disabled=true;zero=performance.now()
 s={session_id:id(),user_id:u,auth_id:a,created:new Date().toISOString(),consent:true,audio_allowed:$('audio').checked,penOnly:$('pen').selectedIndex===1,hand:$('hand').value,group:g,questions,attempts:[],device:navigator.userAgent,dpr:devicePixelRatio,viewport:[innerWidth,innerHeight],version:'1.0',status:'采集中'}
 next()}
 function next(){
 q={attempt_id:id(),question_id:'Q'+(s.attempts.length+1),question:s.questions[s.attempts.length],start:now(),seq:0,actions:[],labels:[],audio:[],status:'writing'}
+if(window.collectionProblem)window.collectionProblem(q,s.attempts.length)
 s.attempts.push(q);eventLog('question_start');save();write()}
 function eventLog(type,v={}){q.actions.push({type,t:now(),seq:++q.seq,...v});dirty=true}
 function visibility(){if(mode==='writing'&&document.hidden&&!q.paused)pause();else if(s&&dirty)save()}

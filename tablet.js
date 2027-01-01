@@ -21,7 +21,7 @@ home=()=>{
  $('audio').checked=false
  $('audio').disabled=true
  $('audio').parentElement.hidden=true
- if(batch){parent.participant=null;return}
+ if(batch){parent.participant=null;setupBank();return}
  app.querySelector('aside').remove()
  const panel=app.querySelector('.panel')
  panel.parentElement.style.cssText='display:block;max-width:680px;margin:4vh auto'

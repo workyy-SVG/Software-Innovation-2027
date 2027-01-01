@@ -123,6 +123,9 @@ def page(role):
         js=js.replace("history.replaceState(null,'','/')","")
 
         js=js.replace('location.hash.slice(1)','parent.pairKey')
+        bank=json.loads((BASE/'calculus.json').read_text(encoding='utf8'))
+        public=[{k:v for k,v in item.items() if k not in ('answer','mistake')} for item in bank]
+        js='const calculus='+json.dumps(public,ensure_ascii=False).replace('<',r'\u003c')+';\n'+(BASE/'bank.js').read_text(encoding='utf8')+'\n'+js
         html=html.replace('提交后本题停止书写。','确认后自动同步笔迹，标注完成后更新同一条记录。')
         html=html.replace('q.labels=candidates();','q.labels=candidates();startInkSync();')
         html=html.replace("btn('放弃本题','leave()')","btn('返回工作台','leave()')")

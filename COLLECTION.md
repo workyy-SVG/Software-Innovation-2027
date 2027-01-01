@@ -40,3 +40,28 @@ PRM、MathDial、GSM8K、SciBench、ScratchMath、ASSISTments 和手写样例按
 ### 数据包校验
 
 运行 `python inkmind_data.py --verify --test` 校验文件并试读全部入口。原始汇总包显示 original，2027 年 1 月重建包显示 rebuilt-2027-01。两版分别校验大小和 SHA-256。重建包的 MathWriting 样本为官方 2024 训练归档中前 300 条真人手写记录，与旧抽样可能不同。其他独立文件仍使用原校验值。校验失败时请核对文件来源和版本。
+
+### 高等数学正式题库
+
+扫码登录后，进入工作台的「批量采集」。在「题组」中可预览题目。选择「单题体验」可按 C01–C60 点选任意一题。默认「试采 5 题」覆盖五类题型，「正式 12 题」每模块各两题。六个专项题组每组 10 题，也可选择「高等数学 60 题」连续采集。长场次建议分模块进行，未同步前不要关闭页面。校准、自定义和工作台三道演示例题保持独立。
+
+| 题库编号 | 模块 |
+|---|---|
+| C01–C10 | 函数与极限 |
+| C11–C20 | 导数与微分 |
+| C21–C30 | 不定积分 |
+| C31–C40 | 定积分 |
+| C41–C50 | 多元函数微分 |
+| C51–C60 | 综合应用 |
+
+每模块基础 4 题、提高 4 题、挑战 2 题，难度为初始分级。calculus.json 中 hints 按解题思路分三级展开，answer 和 mistake 供研究人员核对，不随采集页下发。提示点击记录在 actions 的 hint 事件中。
+
+分析数据时，使用 attempt.bank_version 和 attempt.bank_id 跨场次关联题目。question_id 表示场次内顺序。旧记录没有 bank_id，按已存题干识别，不要依据 Q1 等顺序号回填。新题库版本为 calculus-v1。
+
+在 PowerShell 运行以下命令进行独立临时库全题回归测试，测试依赖同上。
+
+```powershell
+$env:TEST_MODE = 'bank'
+python test_flow.py
+Remove-Item Env:TEST_MODE
+```

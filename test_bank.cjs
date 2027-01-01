@@ -1,0 +1,65 @@
+const assert=require('node:assert/strict')
+const {chromium}=require('playwright-core')
+const bank=require('./calculus.json')
+;(async()=>{
+ assert.equal(bank.length,60)
+ assert.equal(new Set(bank.map(x=>x.prompt)).size,60)
+ const browser=await chromium.launch({channel:'msedge',args:['--no-proxy-server']})
+ try{
+  const tab=await browser.newPage({ignoreHTTPSErrors:true,viewport:{width:1100,height:810}})
+  tab.setDefaultTimeout(6000)
+  tab.on('dialog',d=>d.accept())
+  tab.on('pageerror',e=>console.error(e.message))
+  await tab.goto(process.env.PAIR)
+  await tab.click('#guest')
+  await tab.click('#hist')
+  const f=tab.frames().find(x=>x.parentFrame())
+  await f.fill('#auth','BANK_TEST')
+  await f.check('#ok')
+  const plans=await f.evaluate(()=>Object.fromEntries([...groups].map(([name,items])=>[name,items.map(i=>i.id)])))
+  assert.equal(plans['试采 5 题'].length,5)
+  assert.equal(plans['正式 12 题'].length,12)
+  assert.equal(Object.values(plans).filter(x=>x.length===10).length,6)
+  await f.selectOption('#group','单题体验')
+  for(const [i,item] of bank.entries()){
+   assert.equal(item.id,'C'+String(i+1).padStart(2,'0'))
+   assert.equal(item.hints.length,3)
+   assert(item.answer&&item.topic&&item.mistake&&item.hints.every(Boolean))
+   assert(plans[item.module+' · 10 题'].includes(item.id))
+   await f.selectOption('#problem',item.id)
+   assert((await f.locator('#bankList li').textContent()).includes(item.prompt))
+  }
+  await f.selectOption('#group','高等数学 60 题')
+  await f.getByText('开始采集',{exact:false}).click()
+  for(const item of bank){
+   await f.waitForSelector('#paper')
+   assert.equal(await f.locator('.prompt b').innerText(),item.prompt)
+   await f.evaluate(()=>hint())
+   assert((await f.locator('#dlg').innerText()).includes(item.hints[0]))
+   await f.evaluate(()=>document.querySelector('#dlg').close())
+   const r=await f.locator('#paper').boundingBox()
+   const x=r.x+r.width/2,y=r.y+r.height/2
+   await tab.mouse.move(x,y);await tab.mouse.down();await tab.mouse.move(x+40,y+20);await tab.mouse.up()
+   await f.getByText('完成回顾').click()
+   await f.getByText(/笔迹已存 E 盘/).waitFor()
+   do{
+    for(const k of ['state','preference','confidence'])await f.selectOption('#'+k,{index:1})
+    await f.locator('button[onclick="accept()"]').click()
+   }while(await f.locator('#state').count())
+   await f.getByText('已同步至电脑 E 盘').waitFor()
+   if(item!==bank.at(-1))await f.getByText('下一题',{exact:true}).click()
+  }
+  const admin=await browser.newPage()
+  await admin.goto(process.env.MANAGER)
+  const rows=await admin.evaluate(async()=> (await request('list')).rows)
+  assert.equal(rows.length,60)
+  for(const [id] of rows){
+   const {attempt:a}=await admin.evaluate(id=>request('get',{id}),id)
+   const item=bank[Number(a.question_id.slice(1))-1]
+   assert.equal(a.bank_id,item.id)
+   assert(a.question.endsWith(item.prompt)&&a.status==='done'&&a.labels.length&&a.labels.every(l=>l.done))
+   assert(a.actions.some(e=>e.type==='pen')&&a.actions.some(e=>e.type==='hint'))
+  }
+  console.log('PASS 60/60')
+ }finally{await browser.close()}
+})().catch(e=>{console.error(e.message.slice(0,250),e.stack.split('\n').slice(-2));process.exitCode=1})
