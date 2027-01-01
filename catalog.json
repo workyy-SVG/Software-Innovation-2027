@@ -57,7 +57,17 @@
     "file": "InkMind_2.0_真实开源数据集与模型完整库.zip",
     "member": null,
     "bytes": 8551674,
-    "sha256": "9a4cbb20f902af6d087593541b22259dd79d4525bb52b9374546bf9244b173bc"
+    "sha256": "9a4cbb20f902af6d087593541b22259dd79d4525bb52b9374546bf9244b173bc",
+    "variants": [
+      {
+        "name": "rebuilt-2027-01",
+        "bytes": 9348794,
+        "sha256": "ec78618f8c9399663cf631df728898cdf15a52356f49a403cc535fb5d0254b1a",
+        "member_bytes": {
+          "mathwriting.sample": 2306497
+        }
+      }
+    ]
   },
   "mathwriting.sample": {
     "member": "mathwriting_human_train_sample_300.json",

@@ -15,15 +15,28 @@ def source(name):
     return BASE / CAT['_bundle']['file']
 
 
+def verify_file(path, info):
+    size = path.stat().st_size
+    candidates = [v for v in (info, *info.get('variants', [])) if v['bytes'] == size]
+    if not candidates:
+        raise ValueError(f'{path.name}: unexpected file size')
+    with path.open('rb') as f:
+        digest = hashlib.file_digest(f, 'sha256').hexdigest()
+    for version in candidates:
+        if version['sha256'] == digest:
+            return version
+    raise ValueError(f'{path.name}: SHA-256 mismatch')
+
+
 def verify():
+    member_sizes = {}
     for key, info in CAT.items():
         if 'file' not in info:
             continue
-        path = source(key)
-        with path.open('rb') as f:
-            if hashlib.file_digest(f,'sha256').hexdigest() != info['sha256']:
-                raise ValueError(path.name)
-        print('OK',key)
+        version = verify_file(source(key), info)
+        member_sizes.update(version.get('member_bytes', {}))
+        print('OK', key, version.get('name', 'original'))
+    return member_sizes
 
 
 def records(f, filename):
@@ -80,7 +93,6 @@ def load_dataset(name,limit=None):
 
 if __name__=='__main__':
     import sys
-    if '--verify' in sys.argv:
-        verify()
+    sizes = verify() if '--verify' in sys.argv else {}
     for k in DATASETS:
-        print(k,CAT[k]['bytes'],type(next(load_dataset(k,1))).__name__ if '--test' in sys.argv else '')
+        print(k,sizes.get(k, CAT[k]['bytes']),type(next(load_dataset(k,1))).__name__ if '--test' in sys.argv else '')

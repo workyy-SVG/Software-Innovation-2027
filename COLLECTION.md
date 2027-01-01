@@ -36,3 +36,7 @@
     filename, inkml = next(load_dataset('mathwriting', limit=1))
 
 PRM、MathDial、GSM8K、SciBench、ScratchMath、ASSISTments 和手写样例按记录返回。MathWriting 原包及 WIDER 返回文件名与字节，silero 返回模型字节。按需迭代，避免把大库一次性装入内存。
+
+### 数据包校验
+
+运行 `python inkmind_data.py --verify --test` 校验文件并试读全部入口。原始汇总包显示 original，2027 年 1 月重建包显示 rebuilt-2027-01。两版分别校验大小和 SHA-256。重建包的 MathWriting 样本为官方 2024 训练归档中前 300 条真人手写记录，与旧抽样可能不同。其他独立文件仍使用原校验值。校验失败时请核对文件来源和版本。
