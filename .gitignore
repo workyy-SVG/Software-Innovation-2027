@@ -15,3 +15,10 @@ InkMind_Student_Data/
 tmp*/
 participant_groups.json
 sessions.txt
+*.pt
+*.pth
+*.safetensors
+*.ckpt
+*.inkml
+*.whl
+mfr/

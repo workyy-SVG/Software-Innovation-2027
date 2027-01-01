@@ -1,0 +1,258 @@
+"""Fine-tune the verified Pix2Text-MFR weights on local MathWriting strokes."""
+
+import argparse
+import json
+import random
+from pathlib import Path
+
+import numpy as np
+import onnx
+import torch
+from PIL import Image
+from tokenizers import Tokenizer
+from torch import nn
+from transformers import DeiTConfig, DeiTModel, TrOCRConfig, TrOCRForCausalLM
+
+from evaluate_formula import tokens
+from formula_ocr import MODEL, Recognizer, verify
+
+
+def weights(part):
+    graph = onnx.load(MODEL / f"{part}_model.onnx").graph
+    # ONNX export transposes dense weights and replaces their parameter names.
+    names = {
+        n.input[1]: n.name.strip("/").removesuffix("/MatMul").replace("/", ".")
+        + ".weight"
+        for n in graph.node
+        if n.op_type == "MatMul" and n.input[1].startswith("onnx::")
+    }
+    result = {}
+    for tensor in graph.initializer:
+        value = onnx.numpy_helper.to_array(tensor)
+        key = tensor.name
+        if key in names:
+            value = value.T
+            key = names[key].replace("decoder.decoder.", "decoder.model.decoder.")
+        result[key.removeprefix("decoder.")] = torch.from_numpy(value.copy())
+    return result
+
+
+class FormulaModel(nn.Module):
+    def __init__(self):
+        super().__init__()
+        verify()
+        self.encoder = DeiTModel(
+            DeiTConfig(
+                image_size=384,
+                hidden_size=384,
+                num_attention_heads=6,
+                intermediate_size=1536,
+                num_hidden_layers=12,
+            ),
+            add_pooling_layer=False,
+        )
+        self.decoder = TrOCRForCausalLM(
+            TrOCRConfig(
+                d_model=256,
+                decoder_layers=6,
+                decoder_attention_heads=8,
+                decoder_ffn_dim=1024,
+                cross_attention_hidden_size=384,
+                vocab_size=1200,
+                tie_word_embeddings=False,
+                max_position_embeddings=512,
+                scale_embedding=True,
+                activation_function="relu",
+                use_cache=False,
+                dropout=0.05,
+                attention_dropout=0.0,
+            )
+        )
+        self.encoder.load_state_dict(weights("encoder"))
+        self.decoder.load_state_dict(weights("decoder"))
+
+    def encode(self, pixels):
+        return self.encoder(pixels).last_hidden_state
+
+    def decode(self, hidden, ids):
+        return self.decoder(
+            input_ids=ids, encoder_hidden_states=hidden, use_cache=False
+        ).logits
+
+
+@torch.no_grad()
+def check_conversion(model):
+    original = Recognizer()
+    x = torch.rand(1, 3, 384, 384, device="cuda") * 2 - 1
+    ids = torch.tensor([[2, 64, 277, 262, 282]], device="cuda")
+    (ref,) = original.encoder.run(None, {"pixel_values": x.cpu().numpy()})
+    (logits,) = original.decoder.run(
+        None, {"encoder_hidden_states": ref, "input_ids": ids.cpu().numpy()}
+    )
+    h = model.eval().encode(x)
+    for a, b in [(h, ref), (model.decode(h, ids), logits)]:
+        print("max error", np.abs(a.cpu().numpy() - b).max(), flush=True)
+        np.testing.assert_allclose(a.cpu().numpy(), b, atol=0.002, rtol=0.001)
+
+
+class Samples:
+    def __init__(self, split, size, tokenizer):
+        self.rows = []
+        for i in range(size):
+            path = MODEL / split / f"{i:06}"
+            name, label = json.loads(path.with_suffix(".json").read_text())
+            ids = tokenizer.encode(label, add_special_tokens=False).ids
+            if split == "train" and len(ids) > 126:
+                continue
+            with Image.open(path.with_suffix(".png")) as im:
+                pixels = torch.from_numpy(np.array(im))
+            self.rows.append((pixels, torch.tensor([2] + ids + [2]), label, name))
+        print(split, len(self.rows), flush=True)
+
+    def batches(self, size, shuffle=False):
+        order = list(range(len(self.rows)))
+        if shuffle:
+            random.shuffle(order)
+        for start in range(0, len(order), size):
+            rows = [self.rows[i] for i in order[start : start + size]]
+            x, y, labels, _ = zip(*rows)
+            x = torch.stack(x).cuda().float() / 127.5 - 1
+            y = nn.utils.rnn.pad_sequence(y, batch_first=True, padding_value=0)
+            yield x[:, None].expand(-1, 3, -1, -1), y.cuda(), labels
+
+
+def loss(model, x, y):
+    with torch.autocast("cuda", dtype=torch.bfloat16):
+        logits = model.decode(model.encode(x), y[:, :-1])
+        return nn.functional.cross_entropy(
+            logits.transpose(1, 2), y[:, 1:], ignore_index=0
+        )
+
+
+@torch.no_grad()
+def validate(model, valid):
+    model.eval()
+    total, count = 0, 0
+    for x, y, _ in valid.batches(16):
+        n = (y[:, 1:] != 0).sum().item()
+        total += loss(model, x, y).item() * n
+        count += n
+    return total / count
+
+
+@torch.no_grad()
+def predict(model, x, tokenizer, limit=128):
+    hidden = model.eval().encode(x)
+    ids = torch.full((len(x), 1), 2, device=x.device)
+    finished = torch.zeros(len(x), dtype=torch.bool, device=x.device)
+    for _ in range(limit):
+        token = model.decode(hidden, ids)[:, -1].argmax(-1)
+        ids = torch.cat([ids, token[:, None]], dim=1)
+        finished |= token == 2
+        if finished.all():
+            break
+    return [
+        tokenizer.decode(row[: row.index(2)]).strip() if 2 in row else ""
+        for row in ids[:, 1:].tolist()
+    ]
+
+
+def score(model, dataset, tokenizer):
+    correct = empty = 0
+    for x, _, labels in dataset.batches(16):
+        for text, ref in zip(predict(model, x, tokenizer), labels):
+            correct += tokens(text) == tokens(ref)
+            empty += not text
+    print("exact", correct, "/", len(dataset.rows), "empty", empty, flush=True)
+
+
+def train(model, data, valid, epochs, batch, checkpoint):
+    optimizer = torch.optim.AdamW(
+        [
+            dict(params=model.encoder.parameters(), lr=2e-5),
+            dict(params=model.decoder.parameters(), lr=1e-5),
+        ],
+        fused=True,
+    )
+    schedule = torch.optim.lr_scheduler.OneCycleLR(
+        optimizer,
+        max_lr=[2e-5, 1e-5],
+        epochs=epochs,
+        pct_start=0.08,
+        steps_per_epoch=(len(data.rows) + batch - 1) // batch,
+        cycle_momentum=False,
+    )
+    best = validate(model, valid)
+    print("initial validation loss", best, flush=True)
+    improved = False
+    for epoch in range(epochs):
+        model.train()
+        for step, (x, y, _) in enumerate(data.batches(batch, True)):
+            optimizer.zero_grad(set_to_none=True)
+            value = loss(model, x, y)
+            value.backward()
+            nn.utils.clip_grad_norm_(model.parameters(), 1.0, error_if_nonfinite=True)
+            optimizer.step()
+            schedule.step()
+            if step % 100 == 0:
+                print(epoch + 1, step, "loss", value.item(), flush=True)
+        current = validate(model, valid)
+        print("epoch", epoch + 1, "validation loss", current, flush=True)
+        if current < best:
+            best = current
+            improved = True
+            tmp = checkpoint.with_suffix(".tmp")
+            torch.save(model.state_dict(), tmp)
+            tmp.replace(checkpoint)
+    if not improved:
+        raise RuntimeError("Validation loss did not improve")
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("mode", choices=["check", "train", "score", "read"])
+    parser.add_argument("--count", type=int, default=12000)
+    parser.add_argument("--epochs", type=int, default=3)
+    parser.add_argument("--batch", type=int, default=16)
+    parser.add_argument("--source", type=Path)
+    args = parser.parse_args()
+    torch.set_num_threads(4)
+    torch.manual_seed(42)
+    random.seed(42)
+    print(torch.cuda.get_device_name(), flush=True)
+    model = FormulaModel().cuda()
+    check_conversion(model)
+    if args.mode == "check":
+        return
+    checkpoint = MODEL / "mathwriting.pt"
+    tokenizer = Tokenizer.from_file(str(MODEL / "tokenizer.json"))
+    if args.mode == "train":
+        if min(args.count, args.batch, args.epochs) < 1:
+            parser.error("count, batch and epochs must be positive")
+        data = Samples("train", args.count, tokenizer)
+        valid = Samples("valid", 256, tokenizer)
+        train(model, data, valid, args.epochs, args.batch, checkpoint)
+        return
+    if args.mode == "score":
+        test = Samples("test", 100, tokenizer)
+        score(model, test, tokenizer)
+    model.load_state_dict(torch.load(checkpoint, weights_only=True, map_location="cpu"))
+    if args.mode == "score":
+        score(model, test, tokenizer)
+    else:
+        from formula_ocr import render, traces, ET
+
+        if not args.source:
+            parser.error("read requires --source")
+        if args.source.suffix.lower() == ".inkml":
+            image = render(traces(ET.parse(args.source).getroot()), mathwriting=True)
+        else:
+            raw = json.loads(args.source.read_text(encoding="utf-8"))
+            image = render(raw.get("attempt", raw)["actions"])
+        image = image.resize((384, 384), Image.Resampling.BICUBIC)
+        x = torch.tensor(np.array(image), device="cuda").float() / 127.5 - 1
+        print(predict(model, x[None, None].expand(1, 3, -1, -1), tokenizer)[0])
+
+
+if __name__ == "__main__":
+    main()
