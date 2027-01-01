@@ -59,6 +59,15 @@ review=function(i){
  const button=app.querySelector('button[onclick="accept()"]')
  const remaining=q.labels.filter((clip,j)=>j!==i&&!clip.done).length
  button.textContent=remaining?'保存本段并继续（另有 '+remaining+' 段待保存）':'保存并同步全部标注到电脑'
+ button.onclick=()=>{
+  if(!q.labels.some((clip,j)=>j!==i&&!clip.done)&&q.formula_draft){
+   if(!confirm('还有公式未确认。点「取消」返回纠错，点「确定」将它作为未确认草稿随标注提交。')){
+    $('fx-resume').click()
+    return
+   }
+  }
+  accept()
+ }
  const help=document.createElement('p')
  help.textContent='选择选项后请点击下方按钮。全部片段保存后自动同步，看到“已同步至电脑 E 盘”再退出。'
  help.style.cssText='font-size:14px;color:#325b53;line-height:1.5'
@@ -85,6 +94,7 @@ async function sendInk(){
   if(ink!==snapshot||pending)return
   if(ack.saved!==snapshot.attempt.attempt_id)throw Error()
   ink=null
+  flushFormula()
   showLabelProgress()
  }catch(e){
   if(ink===snapshot&&!pending)badge.textContent='笔迹尚未确认，正在重试 · 请勿关闭页面 '+e.message

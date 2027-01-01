@@ -39,6 +39,20 @@ async function inspectRow(i){
   step()
  }}))
  app.querySelector('.panel').innerHTML='<h2>'+esc(d.user_id)+' · '+esc(q.question_id)+'</h2><p>授权单 '+esc(d.auth_id)+'　'+esc(q.result)+'</p>'+(q.status==='review'?'<p>笔迹已收 · 待标注</p>':'')+q.labels.map(x=>'<p><b>'+sec(x.start-q.start)+' – '+sec(x.end-q.start)+'　'+esc(x.state)+'</b><br>'+[x.reason,x.preference,x.confidence,x.behaviors,x.note].map(esc).join(' · ')+'</p>').join('')
+ if(d.attempt.formula_draft){
+  const draft=d.attempt.formula_draft
+  const panel=document.createElement('details')
+  panel.className='fx-draft'
+  const title=document.createElement('summary')
+  title.textContent='未确认草稿 · '+draft.candidates.length+' 个候选（不作答案）'
+  panel.append(title)
+  for(const value of ['纠错内容：'+(draft.latex||'尚未填写'),...draft.candidates]){
+   const row=document.createElement('p')
+   row.textContent=value
+   panel.append(row)
+  }
+  app.querySelector('.panel').append(panel)
+ }
  if(d.attempt.formulas?.length){
   const list=document.createElement('section')
   list.className='fx-saved'

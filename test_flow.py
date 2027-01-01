@@ -30,6 +30,8 @@ with tempfile.TemporaryDirectory(dir=server.BASE) as tmp:
                         answers=[json.loads(r[0])['attempt'] for r in db.execute('select body from answers')]
                     assert len(answers)==2
                     for a in answers:
+                        assert a['formula_draft']['latex']=='x^{'
+                        assert len(a['formula_draft']['candidates'])==4
                         entry,=a['formulas']
                         assert a['status']=='done' and a['labels'] and entry['model']=='mathwriting-extended'
                         assert 0 < entry['box'][0] < entry['box'][2] < 1

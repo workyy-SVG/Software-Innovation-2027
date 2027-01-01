@@ -59,6 +59,8 @@ def valid(d):
 
 
 def api(db,path,d,raw):
+    if path=='/formula-draft':
+        return formula_service.save_progress(db,d)
     if path=='/submit':
         # Older batch forms could report an enabled hidden audio checkbox.
         # Accept only an empty audio track and retain the original flag for audit.
@@ -79,8 +81,8 @@ def api(db,path,d,raw):
             if previous['attempt']['status']!='review' or a['status']!='done':
                 return 409, {}
             previous['attempt'].update(status='done',labels=a['labels'])
-            if 'formulas' in a:
-                previous['attempt']['formulas']=a['formulas']
+            if not formula_service.merge_progress(previous['attempt'],a):
+                return 409, {}
             if previous!=d:
                 return 409, {}
             db.execute('update answers set n=?,body=? where id=?',(len(a['labels']),raw,key))
@@ -135,6 +137,9 @@ def page(role):
         html=html.replace("btn('放弃本题','leave()')","btn('返回工作台','leave()')")
         js+='\n'+(BASE/'formula_ui.js').read_text(encoding='utf8')
         html=html.replace('</style>', '</style><script>'+(BASE/'src/katex.min.js').read_text(encoding='utf8')+'</script>',1)
+        fonts=''.join(re.findall(r'@font-face\{[^}]*\}',(BASE/'src/math.css').read_text(encoding='utf8')))
+        editor=(BASE/'src/mathlive.min.js').read_text(encoding='utf8')
+        html=html.replace('</style>',fonts+':root{--ML__static-fonts:true}</style><script>'+editor+'\nMathfieldElement.fontsDirectory=null;MathfieldElement.soundsDirectory=null;</script>',1)
         sheet=html.replace('</script></html>', '\n'+js+'\n</script></html>')
         read=lambda name:(BASE/'src'/name).read_text(encoding='utf-8-sig')
         main=read('main.html')
@@ -227,7 +232,7 @@ def start(ip,port=8444,local=8788,entry='管理入口.html'):
     servers=[]
     for host,p,role,key,routes,tls in [
         ('127.0.0.1',local,'admin',ADMIN,['/list','/get','/remove','/export'],None),
-        (ip,port,'tablet',token,['/submit','/formula'],ctx)]:
+        (ip,port,'tablet',token,['/submit','/formula','/formula-draft'],ctx)]:
         srv=Server((host,p),Handler)
         srv.address=f'{host}:{p}'
         srv.ctx=tls

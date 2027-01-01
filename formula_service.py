@@ -3,6 +3,7 @@
 import atexit
 import base64
 import json
+import re
 import subprocess
 import sys
 import threading
@@ -14,7 +15,19 @@ LOCK = threading.Lock()
 _worker = None
 
 
-def valid_formulas(attempt):
+def fixed(text):
+    def repair(m):
+        name = "".join(m[2].split())
+        if re.fullmatch(
+            r"[pbvBV]?matrix|aligned|array|cases|gathered|smallmatrix", name
+        ):
+            return "\\" + m[1] + "{" + name + "}"
+        return m[0]
+
+    return re.sub(r"\\(begin|end)\s*\{([a-zA-Z\s*]+)\}", repair, text).strip()
+
+
+def valid_entries(attempt):
     if "formulas" not in attempt:
         return True
     entries = attempt["formulas"]
@@ -51,7 +64,9 @@ def valid_formulas(attempt):
             )
         ):
             return False
-        if entry["source"] != ("candidate" if latex in choices else "manual"):
+        if entry["source"] != (
+            "candidate" if latex in map(fixed, choices) else "manual"
+        ):
             return False
         if entry["model"] != (VERSION if choices else None):
             return False
@@ -131,6 +146,88 @@ def serve():
         x = torch.tensor(pixels, device="cuda").float() / 127.5 - 1
         group = candidates(model, x[None, None].expand(1, 3, -1, -1), tokenizer)[0]
         print(json.dumps([t for t in group if len(t) <= 1024]), flush=True)
+
+
+FIELDS = ("formula_revision", "formulas", "formula_draft")
+
+
+def valid_formulas(attempt):
+    if not valid_entries(attempt):
+        return False
+    if "formula_revision" not in attempt:
+        return "formula_draft" not in attempt
+    rev = attempt["formula_revision"]
+    if type(rev) is not int or not 1 <= rev <= 2**53 - 1 or attempt["status"] != "done":
+        return False
+    draft = attempt.get("formula_draft")
+    if draft is None:
+        return True
+    if not isinstance(draft, dict) or set(draft) != {
+        "index",
+        "box",
+        "latex",
+        "candidates",
+        "model",
+    }:
+        return False
+    index = draft["index"]
+    if type(index) is not int or not -1 <= index < len(attempt.get("formulas", [])):
+        return False
+    entry = draft.copy()
+    del entry["index"]
+    if (
+        not isinstance(entry["latex"], str)
+        or len(entry["latex"]) > 1024
+        or not isinstance(entry["candidates"], list)
+        or len(entry["candidates"]) > 4
+        or not all(isinstance(x, str) for x in entry["candidates"])
+    ):
+        return False
+    # Incomplete input, including just a list of unselected candidates, is valid draft data.
+    entry["latex"] = entry["latex"].strip() or "?"
+    entry["source"] = (
+        "candidate" if entry["latex"] in map(fixed, entry["candidates"]) else "manual"
+    )
+    return valid_entries({"status": "done", "formulas": [entry]})
+
+
+def merge_progress(attempt, incoming):
+    if "formula_revision" in attempt:
+        old = attempt["formula_revision"]
+        new = incoming.get("formula_revision", 0)
+        if new < old or (
+            new == old and any(attempt.get(k) != incoming.get(k) for k in FIELDS)
+        ):
+            return False
+    for key in FIELDS:
+        if key in incoming:
+            attempt[key] = incoming[key]
+        else:
+            attempt.pop(key, None)
+    return True
+
+
+def save_progress(db, data):
+    sid, key = data["session_id"], data["attempt_id"]
+    progress = data["progress"]
+    if (
+        not isinstance(progress, dict)
+        or set(progress) != set(FIELDS)
+        or not valid_formulas(dict(progress, status="done"))
+    ):
+        return 422, {}
+    row = db.execute(
+        "select body from answers where sid=? and id=?", (sid, key)
+    ).fetchone()
+    if row is None:
+        return 404, {}
+    record = json.loads(row[0])
+    attempt = record["attempt"]
+    if attempt["status"] != "review" or not merge_progress(attempt, progress):
+        return 409, {}
+    body = json.dumps(record, ensure_ascii=False, separators=(",", ":")).encode()
+    db.execute("update answers set body=? where sid=? and id=?", (body, sid, key))
+    return 200, {"saved": key, "revision": progress["formula_revision"]}
 
 
 if __name__ == "__main__":
