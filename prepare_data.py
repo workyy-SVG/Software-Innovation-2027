@@ -176,7 +176,25 @@ def parse(raw):
         return {}
 
 
+def participant_aliases(path):
+    """Explicitly confirmed aliases only. Never infer identity from hardware."""
+    mapping = path.parent / 'participant_groups.json'
+    if not mapping.exists():
+        return {}
+    groups = json.loads(mapping.read_text(encoding='utf-8-sig'))
+    require(isinstance(groups, list), 'invalid participant groups')
+    aliases = {}
+    for group in groups:
+        require(isinstance(group, list) and len(group) >= 2, 'invalid group')
+        for uid in group:
+            require(isinstance(uid, str) and re.fullmatch('[A-Za-z0-9_-]{1,24}', uid)
+                    and uid not in aliases, 'invalid or repeated participant alias')
+            aliases[uid] = group[0]
+    return aliases
+
+
 def prepare(path, allowed, output):
+    aliases = participant_aliases(path)
     require(path.is_file(),'input missing')
     require(allowed and all(re.fullmatch('[A-F0-9]{12}',x) for x in allowed),'sessions')
     issues = Counter()
@@ -248,7 +266,8 @@ def prepare(path, allowed, output):
                 continue
             totals['attempts']+=1
             warnings.update(flags)
-            person=participants.setdefault(d['user_id'],len(participants)+1)
+            identity = aliases.get(d['user_id'], d['user_id'])
+            person = participants.setdefault(identity, len(participants)+1)
             base=dict(participant=person,attempt=totals['attempts'],bank_id=a['bank_id'],
                       bank_version=a['bank_version'],flags=flags,viewport=d.get('viewport'))
             segments=[]

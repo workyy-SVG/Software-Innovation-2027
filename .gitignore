@@ -13,3 +13,5 @@ __pycache__/
 *.pem
 InkMind_Student_Data/
 tmp*/
+participant_groups.json
+sessions.txt

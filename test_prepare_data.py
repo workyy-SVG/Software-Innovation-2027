@@ -128,6 +128,17 @@ class Pipeline(unittest.TestCase):
         rows=[json.loads(x) for x in (self.root/'pen/features.jsonl').read_text(encoding='utf8').splitlines()]
         self.assertEqual([x['target'] for x in rows],[1,0])
         self.assertNotEqual(rows[0]['participant'],rows[1]['participant'])
+        mapping = self.root/'participant_groups.json'
+        mapping.write_text(json.dumps([[first['user_id'],second['user_id']]]))
+        merged = prepare(path,{SID,'F'*12},self.root/'grouped')
+        self.assertEqual(merged['participants'],1)
+        self.assertEqual(merged['totals'],result['totals'])
+        for name in ('clean.jsonl','features.jsonl'):
+            lines=(self.root/'grouped'/name).read_text(encoding='utf8').splitlines()
+            self.assertEqual([json.loads(line)['participant'] for line in lines],[1,1])
+            self.assertNotIn('ANOTHER',str(lines))
+        partial=prepare(path,{SID},self.root/'partial')
+        self.assertEqual(partial['totals']['attempts'],1)
         with self.assertRaises(ValueError):
             prepare(path,{'D'*12},self.root/'other')
 
@@ -138,3 +149,8 @@ class Pipeline(unittest.TestCase):
         result=self.process(record)
         self.assertEqual(result['warnings'],{'outside_canvas':1,'invalid_pressure':1})
         self.assertFalse(self.read('features.jsonl')['eligible'])
+
+    def test_conflicting_aliases_fail_closed(self):
+        (self.root/'participant_groups.json').write_text('[["A","B"],["B","C"]]')
+        with self.assertRaisesRegex(ValueError,'repeated participant'):
+            self.process(fixture())
