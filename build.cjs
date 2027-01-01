@@ -1,0 +1,8 @@
+const fs = require('node:fs')
+const read = name => fs.readFileSync('src/' + name, 'utf8')
+const sheet = read('worksheet.html').replace('{{fflate.min.js}}', () => read('fflate.min.js'))
+const html = read('main.html')
+  .replace('{{worksheet}}', () => Buffer.from(sheet).toString('base64'))
+  .replace('{{math.css}}', () => read('math.css'))
+  .replace('{{three-scene.min.js}}', () => read('three-scene.min.js'))
+fs.writeFileSync('index.html', html)

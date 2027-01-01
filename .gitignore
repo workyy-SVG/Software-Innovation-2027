@@ -1,0 +1,9 @@
+node_modules/
+*.zip
+*.jsonl
+*.parquet
+*.tgz
+*.onnx
+*.webm
+.env*
+data/
