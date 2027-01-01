@@ -180,6 +180,9 @@ class Handler(BaseHTTPRequestHandler):
 
 
 class Server(ThreadingHTTPServer):
+    # Allow simultaneous tablet submissions and retries to queue for accept().
+    request_queue_size = 64
+
     def get_request(self):
         sock,addr=super().get_request()
         sock.settimeout(30)
