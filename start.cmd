@@ -1,4 +1,6 @@
 @echo off
-cd /d "%~dp0"
+setlocal
+cd /d "%~dp0" || exit /b 1
+if exist "..\.venv\Scripts\python.exe" for %%I in ("..\.venv\Scripts") do set "PATH=%%~fI;%PATH%"
 python server.py
-pause
+if errorlevel 1 pause

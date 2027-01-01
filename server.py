@@ -1,4 +1,5 @@
 """InkMind LAN collector. Never serve the working directory."""
+import base64
 import datetime as dt
 import ipaddress, json, os, re, secrets, socket, sqlite3, ssl, threading, zipfile
 from contextlib import closing
@@ -45,13 +46,13 @@ def valid(d):
     return (d['consent'] is True and d['audio_allowed'] is False and a['audio'] == []
             and all(re.fullmatch('[a-zA-Z0-9_-]{1,24}', d[k]) for k in ('auth_id','user_id'))
             and all(re.fullmatch('[A-F0-9]{12}', v) for v in (d['session_id'], a['attempt_id']))
-            and re.fullmatch('Q[1-9][0-9]{0,4}', a['question_id']) and a['status']=='done'
+            and re.fullmatch('Q[1-9][0-9]{0,4}', a['question_id']) and a['status'] in ('done','review')
             and 0 <= a['start'] <= a['end'] and a['w'] > 0 and a['h'] > 0
             and isinstance(a['question'],str) and isinstance(a['actions'],list)
             and all(isinstance(e['type'],str) and isinstance(e['t'],int)
                     and (e['type'] not in ('pen','erase') or isinstance(e['points'],list))
                     for e in a['actions'])
-            and isinstance(a['labels'],list) and a['labels']
+            and isinstance(a['labels'],list) and bool(a['labels'])==(a['status']=='done')
             and all(x['done'] is True and x['state'] and x['confidence'] and x['preference']
                     and a['start'] <= x['start'] <= x['end'] <= a['end'] for x in a['labels']))
 
@@ -66,7 +67,13 @@ def api(db,path,d,raw):
             return 410, {}
         old = db.execute('select body from answers where id=?',(key,)).fetchone()
         if old and old[0]!=raw:
-            return 409, {}
+            previous=json.loads(old[0])
+            if previous['attempt']['status']!='review' or a['status']!='done':
+                return 409, {}
+            previous['attempt'].update(status='done',labels=a['labels'])
+            if previous!=d:
+                return 409, {}
+            db.execute('update answers set n=?,body=? where id=?',(len(a['labels']),raw,key))
         if not old:
             db.execute('insert into answers values (?,?,?,?,?,?,?)',
                        (key,sid,d['user_id'],a['question_id'],dt.datetime.now().isoformat(timespec='seconds'),len(a['labels']),raw))
@@ -100,10 +107,25 @@ def api(db,path,d,raw):
 def page(role):
     html=(BASE/'src/worksheet.html').read_text(encoding='utf-8-sig')
     html=html[:html.index('let rows=[];const openDB')]+'let rows=[];\n'+html[html.index('function clearUI()'):]
-    html=(html.replace('，恢复后可重新开启录音','').replace('{{fflate.min.js}}','').replace('本机存储 · 不上传','正式采集 · 每题标注后同步至电脑 E 盘')
+    html=(html.replace('，恢复后可重新开启录音','').replace('{{fflate.min.js}}','').replace('本机存储 · 不上传','正式采集 · 提交即存笔迹 · 标注后更新至 E 盘')
           .replace('03　导出','03　同步').replace('存档退出','放弃本题').replace('保存并返回工作台','放弃本题')
-          .replace('自动保存到本机','待标注后同步').replace("iconBtn('hint','分步提示','hint()')+",''))
+          .replace('自动保存到本机','提交后自动同步至 E 盘'))
     js='\n'.join((BASE/(k+'.js')).read_text(encoding='utf-8-sig') for k in ['common',role])
+    if role=='tablet':
+        js=js.replace("history.replaceState(null,'','/')","")
+
+        js=js.replace('location.hash.slice(1)','parent.pairKey')
+        html=html.replace('提交后本题停止书写。','确认后自动同步笔迹，标注完成后更新同一条记录。')
+        html=html.replace('q.labels=candidates();','q.labels=candidates();startInkSync();')
+        html=html.replace("btn('放弃本题','leave()')","btn('返回工作台','leave()')")
+        sheet=html.replace('</script></html>', '\n'+js+'\n</script></html>')
+        read=lambda name:(BASE/'src'/name).read_text(encoding='utf-8-sig')
+        main=read('main.html')
+        main='\n'.join(line for line in main.splitlines() if 'localStorage' not in line)
+        main=main[:main.index('function openLesson(which)')]+(BASE/'workspace.js').read_text(encoding='utf8')+'\n'+main[main.index("window.addEventListener('message',e=>"):]
+        main=main.replace('墨迹寻思答题演示','墨迹寻思正式采集').replace('以游客身份进入','以游客身份进入 · 正式采集')
+        return (main.replace('{{worksheet}}',base64.b64encode(sheet.encode()).decode())
+                .replace('{{math.css}}',read('math.css')).replace('{{three-scene.min.js}}',read('three-scene.min.js'))).encode()
     return html.replace('</script></html>', '\n'+js+'\n</script></html>').encode()
 
 
@@ -116,7 +138,7 @@ class Handler(BaseHTTPRequestHandler):
         self.send_header('Cache-Control','no-store')
         self.send_header('Referrer-Policy','no-referrer')
         self.send_header('X-Frame-Options','DENY')
-        self.send_header('Content-Security-Policy',"default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'self'; img-src data:; form-action 'none'")
+        self.send_header('Content-Security-Policy',"default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; frame-src 'self'; font-src data:; connect-src 'self'; img-src data:; form-action 'none'")
         self.send_header('Content-Type',('text/html' if self.command=='GET' else 'application/json')+'; charset=utf-8')
         self.send_header('Content-Length',str(len(data)))
         self.end_headers()
@@ -161,7 +183,7 @@ class Server(ThreadingHTTPServer):
         pass
 
 
-def start(ip,port=8443,local=8787):
+def start(ip,port=8444,local=8788,entry='管理入口.html'):
     global URL,QR,FP
     if ROOT.resolve().drive.upper()!='E:' or ROOT.is_symlink():
         raise ValueError('需要 E 盘')
@@ -188,7 +210,7 @@ def start(ip,port=8443,local=8787):
         servers.append(srv)
     for srv in servers:
         threading.Thread(target=srv.serve_forever,daemon=True).start()
-    (ROOT/'管理入口.html').write_text(f'<meta charset=utf-8><meta http-equiv="refresh" content="0;url={admin}"><a href="{admin}">管理</a>',encoding='utf8')
+    (ROOT/entry).write_text(f'<meta charset=utf-8><meta http-equiv="refresh" content="0;url={admin}"><a href="{admin}">管理</a>',encoding='utf8')
     return servers
 
 
@@ -198,7 +220,23 @@ if __name__=='__main__':
     ip=sys.argv[1] if len(sys.argv)>1 else ips[0] if ips else '127.0.0.1'
     if not (ipaddress.ip_address(ip).is_private and ':' not in ip):
         raise ValueError('仅支持私有 IPv4')
+    entry='管理入口.html'
+    alias=ROOT/'新版管理入口.html'
+    if (ROOT/entry).exists():
+        import http.client
+        client=http.client.HTTPConnection('127.0.0.1',8788,timeout=2)
+        try:
+            client.request('GET','/')
+            response=client.getresponse()
+            if response.status==200 and b'inspectRow(' in response.read() and '127.0.0.1:8788/' in (ROOT/entry).read_text(encoding='utf8'):
+                os.startfile(ROOT/entry)
+                sys.exit(0)
+        except (OSError,http.client.HTTPException):
+            pass
+        finally:
+            client.close()
     services=start(ip)
+    alias.write_bytes((ROOT/entry).read_bytes())
     print('InkMind',ip,'Ctrl+C 停止。结束前请确认全部平板同步完成。')
-    os.startfile(ROOT/'管理入口.html')
+    os.startfile(ROOT/entry)
     threading.Event().wait()

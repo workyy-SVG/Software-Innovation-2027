@@ -10,7 +10,7 @@ records=async()=>{
 }
 function renderList(v){
  filterText=v
- $('results').innerHTML=listData.map(([key,sid,user,num,time,n],i)=>[user,sid,num,time].join(' ').includes(v)?'<p><b>'+user+' · '+num+'</b>　'+time.replace('T',' ')+'<br>撤回码 '+sid+'　'+n+' 段 '+btn('回放','inspectRow('+i+')','soft')+btn('撤回整场','withdraw('+i+')')+'</p>':'').join('')||'<p>暂无匹配记录</p>'
+ $('results').innerHTML=listData.map(([key,sid,user,num,time,n],i)=>[user,sid,num,time].join(' ').includes(v)?'<p><b>'+user+' · '+num+'</b>　'+time.replace('T',' ')+'<br>撤回码 '+sid+'　'+(n?n+' 段标注 ':'笔迹已收 · 待标注 ')+btn('回放','inspectRow('+i+')','soft')+btn('撤回整场','withdraw('+i+')')+'</p>':'').join('')||'<p>暂无匹配记录</p>'
 }
 async function exportAll(){alert('已保存至 '+(await request('export')).file)}
 async function withdraw(i){
@@ -33,6 +33,6 @@ async function inspectRow(i){
   }
   step()
  }}))
- app.querySelector('.panel').innerHTML='<h2>'+esc(d.user_id)+' · '+esc(q.question_id)+'</h2><p>授权单 '+esc(d.auth_id)+'　'+esc(q.result)+'</p>'+q.labels.map(x=>'<p><b>'+sec(x.start-q.start)+' – '+sec(x.end-q.start)+'　'+esc(x.state)+'</b><br>'+[x.reason,x.preference,x.confidence,x.behaviors,x.note].map(esc).join(' · ')+'</p>').join('')
+ app.querySelector('.panel').innerHTML='<h2>'+esc(d.user_id)+' · '+esc(q.question_id)+'</h2><p>授权单 '+esc(d.auth_id)+'　'+esc(q.result)+'</p>'+(q.status==='review'?'<p>笔迹已收 · 待标注</p>':'')+q.labels.map(x=>'<p><b>'+sec(x.start-q.start)+' – '+sec(x.end-q.start)+'　'+esc(x.state)+'</b><br>'+[x.reason,x.preference,x.confidence,x.behaviors,x.note].map(esc).join(' · ')+'</p>').join('')
 }
 if(accessKey)records()
