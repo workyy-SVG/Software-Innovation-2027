@@ -36,7 +36,7 @@ const assert=require('node:assert/strict')
   await p.getByText(/笔迹尚未确认/).waitFor()
   await tab.context().setOffline(false)
  }
- await p.getByText(/笔迹已保存到电脑/).waitFor({timeout:10000})
+ await p.getByText(/笔迹已存 E 盘 · 标注未同步/).waitFor({timeout:10000})
  const preview=await b.newPage()
  preview.setDefaultTimeout(4500)
  await preview.goto(process.env.MANAGER)
@@ -54,7 +54,7 @@ const assert=require('node:assert/strict')
  await p.waitForSelector('#state')
  for(let i=0;i<3&&await p.locator('#state').count();i++){
   for(const k of ['state','preference','confidence'])await p.selectOption('#'+k,{index:1})
-  await p.getByText('保存标注并继续').click()
+  await p.getByRole('button',{name:/保存本段并继续|保存并同步全部标注到电脑/}).click()
  }
  await p.waitForSelector('#sync')
  await tab.context().setOffline(false)
