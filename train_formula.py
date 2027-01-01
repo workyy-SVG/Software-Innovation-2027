@@ -14,6 +14,7 @@ from torch import nn
 from transformers import DeiTConfig, DeiTModel, TrOCRConfig, TrOCRForCausalLM
 
 from evaluate_formula import tokens
+from latex_decode import analyze, benchmark, candidates, canonical
 from formula_ocr import MODEL, Recognizer, verify
 
 
@@ -291,14 +292,18 @@ def train(model, data, valid, epochs, batch, checkpoint, expanded=False, resume=
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("mode", choices=["check", "train", "score", "read"])
+    parser.add_argument("mode", choices=["check", "train", "score", "read", "analyze"])
     parser.add_argument("--count", type=int, default=12000)
     parser.add_argument("--epochs", type=int, default=3)
     parser.add_argument("--batch", type=int, default=16)
     parser.add_argument("--source", type=Path)
     parser.add_argument("--resume", action="store_true")
     parser.add_argument("--expanded", action="store_true")
+    parser.add_argument("--extended", action="store_true")
+    parser.add_argument("--beam", action="store_true")
     args = parser.parse_args()
+    if args.extended and args.expanded:
+        parser.error("Choose one checkpoint series")
     torch.set_num_threads(4)
     torch.manual_seed(42)
     random.seed(42)
@@ -313,12 +318,33 @@ def main():
             torch.load(checkpoint, weights_only=True, map_location="cpu")
         )
         checkpoint = MODEL / "mathwriting-expanded.pt"
+    if args.extended:
+        model.load_state_dict(
+            torch.load(
+                MODEL / "mathwriting-expanded.pt", weights_only=True, map_location="cpu"
+            )
+        )
+        checkpoint = MODEL / "mathwriting-extended.pt"
     tokenizer = Tokenizer.from_file(str(MODEL / "tokenizer.json"))
+    if args.mode == "analyze":
+        if not args.extended:
+            parser.error("Use --extended to analyze the prior expanded model")
+        valid = Samples("valid", 512, tokenizer)
+        print(
+            analyze(
+                (ref, pred)
+                for x, _, labels in valid.batches(16)
+                for ref, pred in zip(labels, predict(model, x, tokenizer), strict=True)
+            )
+        )
+        return
     if args.mode == "train":
         if min(args.count, args.batch, args.epochs) < 1:
             parser.error("count, batch and epochs must be positive")
         data = Samples("train", args.count, tokenizer)
-        valid = Samples("valid", 512 if args.expanded else 256, tokenizer)
+        valid = Samples(
+            "valid", 512 if args.expanded or args.extended else 256, tokenizer
+        )
         train(
             model,
             data,
@@ -326,9 +352,19 @@ def main():
             args.epochs,
             args.batch,
             checkpoint,
-            args.expanded,
+            args.expanded or args.extended,
             args.resume,
         )
+        return
+    if args.mode == "score" and args.extended:
+        test = Samples("test", 1000, tokenizer, offset=1100)
+        for label in ("expanded", "extended"):
+            if label == "extended":
+                model.load_state_dict(
+                    torch.load(checkpoint, weights_only=True, map_location="cpu")
+                )
+            print(label, flush=True)
+            benchmark(model, test, tokenizer, predict, complex_formula)
         return
     if args.mode == "score":
         test = (
@@ -352,7 +388,16 @@ def main():
             image = render(raw.get("attempt", raw)["actions"])
         image = image.resize((384, 384), Image.Resampling.BICUBIC)
         x = torch.tensor(np.array(image), device="cuda").float() / 127.5 - 1
-        print(predict(model, x[None, None].expand(1, 3, -1, -1), tokenizer)[0])
+        pixels = x[None, None].expand(1, 3, -1, -1)
+        if args.beam:
+            group = candidates(model, pixels, tokenizer)[0]
+            print(
+                json.dumps(
+                    [{"latex": t, "normalized": " ".join(canonical(t))} for t in group]
+                )
+            )
+        else:
+            print(predict(model, pixels, tokenizer)[0])
 
 
 if __name__ == "__main__":

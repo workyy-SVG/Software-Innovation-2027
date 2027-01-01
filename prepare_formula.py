@@ -30,13 +30,15 @@ def convert(raw, name, path):
     path.with_suffix(".json").write_text(json.dumps([name, " ".join(tokens(label))]))
 
 
-def prepare(count, expanded=False):
+def prepare(count, expanded=False, extended=False):
     if count < 1:
         raise ValueError("count must be positive")
     ids = set()
     limits = {"train": count, "valid": 256, "test": 100}
     if expanded:
         limits.update(valid=512, test=1100)
+    if extended:
+        limits.update(valid=512, test=2100)
     pending = deque()
     seen = {s: 0 for s in limits}
     for split in limits:
@@ -86,5 +88,6 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument("--count", type=int, default=12000)
     parser.add_argument("--expanded", action="store_true")
+    parser.add_argument("--extended", action="store_true")
     args = parser.parse_args()
-    prepare(args.count, args.expanded)
+    prepare(args.count, args.expanded, args.extended)
